@@ -45,6 +45,7 @@ export function useNotesSearch(deps: SearchDeps) {
 
     const selectSearchResult = (result: SearchResult) => {
         deps.selectNote(result.projectId, result.noteId);
+        setSearchQuery("");
         setSearchOpen(false);
     };
 

@@ -98,7 +98,7 @@ describe("useNotesSearch", () => {
         expect(search.searchIndex()).toBeLessThanOrEqual(search.searchResults().length - 1);
     });
 
-    it("selecting a result navigates to the note and closes", async () => {
+    it("selecting a note clears the query for the next search", async () => {
         const { search, selectNote } = setup("routing");
         search.setSearchOpen(true);
         await flushEffects();
@@ -116,7 +116,12 @@ describe("useNotesSearch", () => {
 
         expect(selectNote).toHaveBeenCalledWith("p1", "n2");
         expect(search.searchOpen()).toBe(false);
-        expect(search.searchQuery()).toBe("routing");
+
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", ctrlKey: true }));
+        await flushEffects();
+        expect(search.searchOpen()).toBe(true);
+        expect(search.searchQuery()).toBe("");
+        expect(search.searchResults()).toEqual([]);
     });
 
     it("opens on Ctrl+F and closes on Escape", async () => {
