@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [
     solid({
-      start: { devtools: false },
+      start: { devtools: false, middleware: "./src/middleware.ts" },
       ssr: true,
       serverFunctions: { configure: "./src/server-config.ts" },
       extensions: [".jsx", ".tsx"],

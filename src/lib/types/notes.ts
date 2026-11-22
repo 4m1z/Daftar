@@ -5,12 +5,16 @@ export type NoteItem = {
     updatedAt: string;
 };
 
+export type NoteListItem = Omit<NoteItem, "content"> & { content?: string };
+export type NoteFields = Pick<NoteItem, "title" | "content">;
+export type NotebookEdit = Partial<Record<keyof NoteFields, { before: string; after: string }>>;
+
 export type Project = {
     id: string;
     name: string;
     color: string;
     isArchived: boolean;
-    notes: NoteItem[];
+    notes: NoteListItem[];
 };
 
 export type NotesLoaderData = {

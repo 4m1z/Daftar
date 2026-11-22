@@ -206,6 +206,7 @@ export function NotesListSidebar(props: { workspace: NotesWorkspace }) {
                             <For each={ws.orderedActiveNotes()}>
                                 {(note) => {
                                     const active = () => note.id === ws.selectedNote();
+                                    const preview = () => note.content ?? (active() ? ws.activeNote()?.content : undefined);
                                     return (
                                         <div
                                             data-note-row={note.id}
@@ -242,12 +243,14 @@ export function NotesListSidebar(props: { workspace: NotesWorkspace }) {
                                                 >
                                                     {relativeTime(note.updatedAt)}
                                                 </span>
-                                                <span
-                                                    class="mt-0.5 line-clamp-1 w-full text-[12px] leading-[1.35]"
-                                                    style={{ color: "var(--db-text3)" }}
-                                                >
-                                                    {noteSnippet(note.content)}
-                                                </span>
+                                                <Show when={preview() !== undefined}>
+                                                    <span
+                                                        class="mt-0.5 line-clamp-1 w-full text-[12px] leading-[1.35]"
+                                                        style={{ color: "var(--db-text3)" }}
+                                                    >
+                                                        {noteSnippet(preview() ?? "")}
+                                                    </span>
+                                                </Show>
                                             </button>
                                             <button
                                                 type="button"

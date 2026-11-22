@@ -4,10 +4,9 @@ import { createEffect, createMemo, createSignal, onSettled, Show, untrack, type 
 import { DeleteConfirmDialog } from "~/components/dialogs/delete-confirm-dialog";
 import { NotesSearchDialog } from "~/components/dialogs/notes-search-dialog";
 import { TemplatesDialog } from "~/components/dialogs/templates-dialog";
-import { NotesRouteBoundary } from "~/components/feedback/notes-route-error";
 import { NotebookSidebar } from "~/components/layout/notebook-sidebar";
 import { NotesListSidebar } from "~/components/layout/notes-list-sidebar";
-import { NotesWorkspaceProvider, useNotesWorkspaceContext } from "~/lib/context/notes-workspace";
+import { useNotesWorkspaceContext } from "~/lib/context/notes-workspace";
 
 function NotesWorkspaceLayout(props: ParentProps) {
     const { workspace: ws, deviceLayout } = useNotesWorkspaceContext();
@@ -75,6 +74,7 @@ function NotesWorkspaceLayout(props: ParentProps) {
                     index={ws.searchIndex}
                     setIndex={ws.setSearchIndex}
                     results={ws.searchResults}
+                    status={ws.searchStatus}
                     onSelect={ws.selectSearchResult}
                     onClose={() => ws.setSearchOpen(false)}
                     moveIndex={ws.moveSearchIndex}
@@ -137,11 +137,5 @@ function NotesWorkspaceLayout(props: ParentProps) {
 }
 
 export default function NotesLayoutRoute(props: ParentProps) {
-    return (
-        <NotesRouteBoundary>
-            <NotesWorkspaceProvider>
-                <NotesWorkspaceLayout>{props.children}</NotesWorkspaceLayout>
-            </NotesWorkspaceProvider>
-        </NotesRouteBoundary>
-    );
+    return <NotesWorkspaceLayout>{props.children}</NotesWorkspaceLayout>;
 }

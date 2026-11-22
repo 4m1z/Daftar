@@ -11,6 +11,7 @@ export function NotesSearchDialog(props: {
     index: Accessor<number>;
     setIndex: (value: number) => void;
     results: Accessor<SearchResult[]>;
+    status?: Accessor<string>;
     onSelect: (result: SearchResult) => void;
     onClose: () => void;
     moveIndex: (delta: number) => void;
@@ -80,6 +81,9 @@ export function NotesSearchDialog(props: {
                         </span>
                     </div>
                     <div class="max-h-[50vh] overflow-y-auto">
+                        <Show when={props.status?.()}>
+                            {(message) => <p role="status" class="px-4 pt-2 text-xs" style={{ color: "var(--db-text3)" }}>{message()}</p>}
+                        </Show>
                         <Show
                             when={props.query().trim() !== ""}
                             fallback={
@@ -91,7 +95,7 @@ export function NotesSearchDialog(props: {
                             <Show
                                 when={props.results().length > 0}
                                 fallback={
-                                    <p class="px-4 py-8 text-center text-[12px]" style={{ color: "var(--db-text3)" }}>
+                                    <p hidden={Boolean(props.status?.())} class="px-4 py-8 text-center text-[12px]" style={{ color: "var(--db-text3)" }}>
                                         No matches for{" "}
                                         <span style={{ color: "var(--db-text2)" }}>&quot;{props.query()}&quot;</span>
                                     </p>

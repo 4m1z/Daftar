@@ -1,18 +1,13 @@
 import { useAction } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 
-import { getNotesData, notesAction } from "~/lib/actions/notes";
-import type { NoteItem, Project } from "~/lib/types/notes";
-import { nextColor, orderNotes, serializeNote, serializeProject, sortNotesByUpdated, uid } from "~/lib/utils/notes";
+import { getNotebookNote, getNotesData, notesAction } from "~/lib/actions/notes";
+import type { NoteFields, NoteItem, Project } from "~/lib/types/notes";
+import { nextColor, orderNotes, sortNotesByUpdated, uid } from "~/lib/utils/notes";
 import { fillTemplatePlaceholders } from "~/lib/utils/templates";
+import { useNotesAutosave } from "./use-notes-autosave";
 import type { NotesRoute } from "./use-notes-route";
 
-/**
- * The notes data model: server hydration, optimistic local state, note ordering,
- * selection persistence, and all CRUD mutations. It also tracks the "last saved"
- * baseline so autosave can tell user edits apart from programmatic changes; that
- * baseline is exposed for {@link useNotesAutosave} to consume.
- */
 export function useNotesStore(route: NotesRoute) {
     const data = createMemo(() => getNotesData());
     const runNotesAction = useAction(notesAction);
@@ -20,7 +15,8 @@ export function useNotesStore(route: NotesRoute) {
     // "is saving" state is tracked around direct useAction invocations.
     const [inFlight, setInFlight] = createSignal(0);
 
-    const [projects, setProjects] = createSignal<Project[]>([]);
+    // Read the index during SSR and hydration; later mutations own this instance's copy.
+    const [projects, setProjects] = createSignal<Project[]>((current) => current ?? data().projects);
     const [noteOrderByProject, setNoteOrderByProject] = createSignal<Record<string, string[]>>({});
     const [pendingArchive, setPendingArchive] = createSignal<Record<string, true>>({});
     const [pendingCreate, setPendingCreate] = createSignal<Record<string, true>>({});
@@ -28,22 +24,17 @@ export function useNotesStore(route: NotesRoute) {
     const selectedProject = route.selectedProject;
     const selectedNote = route.selectedNote;
 
-    let initialized = false;
-    let hasLoadedFlag = false;
-    let savedNoteBaseline = "";
-    let savedProjectBaseline = "";
-
-    // Baseline accessors shared with the autosave hook.
-    const hasLoaded = () => hasLoadedFlag;
-    const getSavedNote = () => savedNoteBaseline;
-    const markNoteSaved = (payload: string) => (savedNoteBaseline = payload);
-    const getSavedProject = () => savedProjectBaseline;
-    const markProjectSaved = (payload: string) => (savedProjectBaseline = payload);
-
     const activeProject = createMemo(() => projects().find((project) => project.id === selectedProject()) ?? null);
-    const activeNote = createMemo(() => activeProject()?.notes.find((note) => note.id === selectedNote()) ?? null);
-    const notePayload = createMemo(() => serializeNote(activeNote()));
-    const projectPayload = createMemo(() => serializeProject(activeProject()));
+    const opened = createMemo<NoteItem | null>(() => {
+        const project = activeProject();
+        const note = project?.notes.find((item) => item.id === selectedNote());
+        if (!project || !note) return null;
+        return note.content !== undefined ? { ...note, content: note.content } : getNotebookNote(project.id, note.id);
+    });
+    const activeNote = () => {
+        const note = opened();
+        return note?.id === selectedNote() ? note : null;
+    };
     const isSaving = createMemo(() => inFlight() > 0);
 
     const orderedActiveNotes = createMemo(() => {
@@ -57,28 +48,44 @@ export function useNotesStore(route: NotesRoute) {
         for (const [key, value] of Object.entries(values)) formData.set(key, value);
         setInFlight((count) => count + 1);
         return runNotesAction(formData)
-            .then(() => true)
             .catch((error) => {
                 console.error("[notes] mutation failed", error);
-                return false;
+                return null;
             })
             .finally(() => setInFlight((count) => Math.max(0, count - 1)));
     };
 
-    // Hydrate local data. Selection is intentionally owned by the URL.
-    createEffect(
-        () => ({ loaded: data(), projectId: selectedProject(), noteId: selectedNote() }),
-        ({ loaded, projectId, noteId }) => {
-            if (!loaded || initialized) return;
-            initialized = true;
-            setProjects(loaded.projects);
-            const project = loaded.projects.find((item) => item.id === projectId) ?? null;
-            const note = project?.notes.find((item) => item.id === noteId) ?? null;
-            markNoteSaved(serializeNote(note));
-            markProjectSaved(serializeProject(project));
-            hasLoadedFlag = true;
+    const creating = new Map<string, ReturnType<typeof submit>>();
+    const submitAfterCreate = (key: string, form: Record<string, string>) => {
+        const pending = creating.get(key);
+        return pending ? pending.then((created) => created?.ok ? submit(form) : null) : submit(form);
+    };
+    const create = (noteId: string, form: Record<string, string>) => {
+        const notebook = `project:${form.projectId}`;
+        const note = `note:${noteId}`;
+        const first = form.intent === "createProject";
+        const promise = submitAfterCreate(notebook, form).finally(() => {
+            creating.delete(note);
+            if (first) creating.delete(notebook);
+        });
+        creating.set(note, promise);
+        if (first) creating.set(notebook, promise);
+        return promise;
+    };
+    const autosave = useNotesAutosave({
+        selectedNote, selectedProject,
+        display: (note) => setProjects((current) => current.map((project) =>
+            project.notes.some((item) => item.id === note.id)
+                ? { ...project, notes: project.notes.map((item) => item.id === note.id ? note : item) }
+                : project)),
+        save: async (noteId, edit) => {
+            const result = await submitAfterCreate(`note:${noteId}`, { intent: "updateNote", noteId, edit: JSON.stringify(edit) });
+            if (result?.ok && result.note) return { ok: true, note: result.note };
+            if (result?.conflict) return { ok: false, conflict: result.conflict };
+            return null;
         },
-    );
+        rename: (projectId, name) => submitAfterCreate(`project:${projectId}`, { intent: "renameProject", projectId, name }),
+    });
 
     // Freeze a stable note order per notebook when it becomes active.
     createEffect(
@@ -88,19 +95,6 @@ export function useNotesStore(route: NotesRoute) {
             if (!project) return;
             const sortedIds = sortNotesByUpdated(project.notes).map((note) => note.id);
             setNoteOrderByProject((current) => ({ ...current, [project.id]: sortedIds }));
-        },
-        { defer: true },
-    );
-
-    // Switching URL selection establishes a fresh autosave baseline.
-    createEffect(
-        () => ({ projectId: selectedProject(), noteId: selectedNote() }),
-        ({ projectId, noteId }) => {
-            if (!hasLoadedFlag) return;
-            const project = untrack(projects).find((item) => item.id === projectId) ?? null;
-            const note = project?.notes.find((item) => item.id === noteId) ?? null;
-            markProjectSaved(serializeProject(project));
-            markNoteSaved(serializeNote(note));
         },
         { defer: true },
     );
@@ -119,7 +113,7 @@ export function useNotesStore(route: NotesRoute) {
         };
         setProjects((current) => [...current, project]);
         setPendingCreate((current) => ({ ...current, [id]: true }));
-        void submit({
+        void create(noteId, {
             intent: "createProject",
             projectId: id,
             noteId,
@@ -136,7 +130,8 @@ export function useNotesStore(route: NotesRoute) {
     };
 
     const deleteProject = (id: string) => {
-        if (pendingArchive()[id]) return;
+        if (isProjectBusy(id)) return;
+        for (const note of projects().find((project) => project.id === id)?.notes ?? []) autosave.forget(note.id);
         const next = projects().filter((project) => project.id !== id);
         const deletingActive = selectedProject() === id;
         setProjects(next);
@@ -157,7 +152,7 @@ export function useNotesStore(route: NotesRoute) {
         if (!current || current.isArchived === archived || pendingArchive()[id] || pendingCreate()[id]) return false;
         setArchiveError(null);
         setPendingArchive((pending) => ({ ...pending, [id]: true }));
-        const ok = await submit({
+        const result = await submit({
             intent: archived ? "archiveProject" : "restoreProject",
             projectId: id,
         });
@@ -167,7 +162,7 @@ export function useNotesStore(route: NotesRoute) {
             delete next[id];
             return next;
         });
-        if (!ok) {
+        if (!result?.ok) {
             setArchiveError(
                 archived ? "Couldn’t archive this notebook. Try again." : "Couldn’t restore this notebook. Try again.",
             );
@@ -181,6 +176,7 @@ export function useNotesStore(route: NotesRoute) {
 
     const renameProject = (id: string, name: string) => {
         setProjects((current) => current.map((project) => (project.id === id ? { ...project, name } : project)));
+        autosave.rename(id, name);
     };
 
     const addNote = () => {
@@ -191,7 +187,7 @@ export function useNotesStore(route: NotesRoute) {
         setProjects((current) =>
             current.map((item) => (item.id === selectedProject() ? { ...item, notes: [note, ...item.notes] } : item)),
         );
-        submit({ intent: "createNote", projectId: selectedProject(), noteId });
+        void create(noteId, { intent: "createNote", projectId: selectedProject(), noteId });
     };
 
     const addNoteFromTemplate = (template: { name: string; content: string }) => {
@@ -202,7 +198,7 @@ export function useNotesStore(route: NotesRoute) {
         const note: NoteItem = {
             id: noteId,
             title: template.name,
-            content: fillTemplatePlaceholders(template.content),
+            content: fillTemplatePlaceholders(template.content).replace(/\r\n?/g, "\n"),
             updatedAt: new Date().toISOString(),
         };
         setProjects((current) =>
@@ -210,11 +206,11 @@ export function useNotesStore(route: NotesRoute) {
                 project.id === selectedProject() ? { ...project, notes: [note, ...project.notes] } : project,
             ),
         );
-        // Navigation can remount the workspace; wait for saved data to be available.
-        void submit({ intent: "createNote", projectId: project.id, noteId, title: note.title, content: note.content })
+        // Open template notes only after creation succeeds and the selection is still current.
+        void create(noteId, { intent: "createNote", projectId: project.id, noteId, title: note.title, content: note.content })
             .then((saved) => {
                 if (
-                    saved && selectedProject() === project.id && selectedNote() === previousNoteId
+                    saved?.ok && selectedProject() === project.id && selectedNote() === previousNoteId
                     && activeProject()?.notes.some((note) => note.id === noteId)
                 ) route.pickNote(noteId);
             });
@@ -222,6 +218,7 @@ export function useNotesStore(route: NotesRoute) {
     };
 
     const deleteNote = (noteId: string) => {
+        autosave.forget(noteId);
         const next = projects().map((project) =>
             project.id === selectedProject()
                 ? { ...project, notes: project.notes.filter((note) => note.id !== noteId) }
@@ -230,24 +227,12 @@ export function useNotesStore(route: NotesRoute) {
         const project = next.find((item) => item.id === selectedProject());
         setProjects(next);
         if (selectedNote() === noteId && project) route.pickProject(project.id);
-        submit({ intent: "deleteNote", noteId });
+        void submitAfterCreate(`note:${noteId}`, { intent: "deleteNote", noteId });
     };
 
-    const patchNote = (patch: Partial<NoteItem>) => {
-        const projectId = selectedProject();
-        const noteId = selectedNote();
-        setProjects((current) =>
-            current.map((project) =>
-                project.id === projectId
-                    ? {
-                          ...project,
-                          notes: project.notes.map((note) =>
-                              note.id === noteId ? { ...note, ...patch, updatedAt: new Date().toISOString() } : note,
-                          ),
-                      }
-                    : project,
-            ),
-        );
+    const patchNote = (patch: Partial<NoteFields>) => {
+        const note = activeNote();
+        if (note) autosave.patch(note, patch);
     };
 
     return {
@@ -263,16 +248,12 @@ export function useNotesStore(route: NotesRoute) {
         orderedActiveNotes,
         preview: () => route.splitMode() === "preview",
         setPreview: (preview: boolean) => route.setSplitMode(preview ? "preview" : "edit"),
-        // save status + baseline (consumed by useNotesAutosave)
+        // save status and recovery
         isSaving,
-        submit,
-        hasLoaded,
-        notePayload,
-        projectPayload,
-        getSavedNote,
-        markNoteSaved,
-        getSavedProject,
-        markProjectSaved,
+        noteIssue: autosave.noteIssue,
+        keepBothVersions: autosave.keepBothVersions,
+        useSavedVersion: autosave.useSavedVersion,
+        retryNoteSave: autosave.retryNoteSave,
         // mutations
         pickProject,
         addProject,

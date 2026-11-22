@@ -1,4 +1,4 @@
-import { lazy, Show, type Accessor } from "solid-js";
+import { createSignal, lazy, onSettled, Show, type Accessor } from "solid-js";
 
 import { useDebouncedValue } from "~/lib/hooks/use-debounced-value";
 import type { NoteItem } from "~/lib/types/notes";
@@ -37,34 +37,25 @@ export function NotePreviewPanel(props: {
         250,
         { key: () => props.note()?.id },
     );
+    const [interactive, setInteractive] = createSignal(false);
+    onSettled(() => { setInteractive(true); });
+    const panelClass = () => props.mobile
+        ? "notes-preview min-h-full px-5 py-5 sm:px-8 sm:py-6"
+        : "notes-preview min-h-full px-5 py-6 md:px-8 md:py-8";
 
     return (
         <Show
-            when={props.mobile}
+            when={props.mobile || source().trim()}
             fallback={
-                <Show
-                    when={source().trim()}
-                    fallback={
-                        <div class="notes-preview min-h-full px-5 py-6 md:px-8 md:py-8">
-                            <p class="text-[13px]" style={{ color: "var(--md-text-dim)" }}>
-                                Nothing to preview yet.
-                            </p>
-                        </div>
-                    }
-                >
-                    <Markdown
-                        source={source()}
-                        class="notes-preview min-h-full px-5 py-6 md:px-8 md:py-8"
-                        onChange={props.onChange}
-                    />
-                </Show>
+                <div class={panelClass()}>
+                    <p class="text-[13px]" style={{ color: "var(--md-text-dim)" }}>Nothing to preview yet.</p>
+                </div>
             }
         >
-            <Markdown
-                source={source()}
-                class="notes-preview min-h-full px-5 py-5 sm:px-8 sm:py-6"
-                onChange={props.onChange}
-            />
+            {/* Keep raw preview HTML out of the initial document parser. */}
+            <Show when={interactive()} fallback={<pre class={`${panelClass()} whitespace-pre-wrap`}>{source()}</pre>}>
+                <Markdown source={source()} class={panelClass()} onChange={props.onChange} />
+            </Show>
         </Show>
     );
 }

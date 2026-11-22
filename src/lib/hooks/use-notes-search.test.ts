@@ -2,14 +2,19 @@ import { createSignal } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { flushEffects, renderReactive } from "~/lib/test-utils";
-import type { Project } from "~/lib/types/notes";
+import type { Project, SearchResult } from "~/lib/types/notes";
 import { useNotesSearch } from "./use-notes-search";
+
+const remote = vi.hoisted(() => vi.fn<() => Promise<SearchResult[]>>().mockResolvedValue([]));
+vi.mock("~/lib/actions/notes", () => ({ searchNotebookNotes: remote }));
 
 let cleanup: (() => void) | undefined;
 
 afterEach(() => {
     cleanup?.();
     cleanup = undefined;
+    vi.useRealTimers();
+    remote.mockReset().mockResolvedValue([]);
 });
 
 const projectsFixture: Project[] = [
@@ -20,7 +25,7 @@ const projectsFixture: Project[] = [
         isArchived: false,
         notes: [
             { id: "n1", title: "Solid JS", content: "signals", updatedAt: "2024-01-01T00:00:00.000Z" },
-            { id: "n2", title: "Routing", content: "routes", updatedAt: "2024-01-02T00:00:00.000Z" },
+            { id: "n2", title: "Routing", updatedAt: "2024-01-02T00:00:00.000Z" },
         ],
     },
     {
@@ -33,16 +38,75 @@ const projectsFixture: Project[] = [
 ];
 
 function setup(initialQuery = "") {
-    const [projects] = createSignal<Project[]>(projectsFixture);
+    const [projects, setProjects] = createSignal<Project[]>(projectsFixture);
     const [query, setQuery] = createSignal(initialQuery);
     const selectNote = vi.fn();
 
     const { result, dispose } = renderReactive(() => useNotesSearch({ projects, selectNote, query, setQuery }));
     cleanup = dispose;
-    return { search: result, selectNote };
+    return { search: result, selectNote, setProjects };
 }
 
 describe("useNotesSearch", () => {
+    it("searches unopened bodies only while explicitly searching and ignores late replies", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const { search } = setup("old query");
+        await vi.advanceTimersByTimeAsync(500);
+        expect(remote).not.toHaveBeenCalled();
+        let finish!: (results: SearchResult[]) => void;
+        remote.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+        const hit = { projectId: "p1", noteId: "n2", projectName: "Web Tech", projectColor: "#111", noteTitle: "Routing", snippet: "Found in body", score: 3 };
+        remote.mockResolvedValueOnce([hit]);
+        search.openSearch();
+        await flushEffects();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(remote).toHaveBeenCalledWith("old query");
+        search.setSearchQuery("new query");
+        await flushEffects();
+        await vi.advanceTimersByTimeAsync(500);
+        await flushEffects();
+        expect(search.searchResults()).toEqual([hit]);
+        finish([]);
+        await flushEffects();
+        expect(search.searchResults()).toEqual([hit]);
+    });
+
+    it("keeps local edits and deletions ahead of stale body search results", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const { search, setProjects } = setup("needle");
+        const hit = { projectId: "p1", noteId: "n2", projectName: "Web Tech", projectColor: "#111", noteTitle: "Routing", snippet: "needle", score: 3 };
+        remote.mockResolvedValueOnce([hit]);
+        search.openSearch();
+        await flushEffects();
+        await vi.advanceTimersByTimeAsync(500);
+        await flushEffects();
+        expect(search.searchResults()).toEqual([hit]);
+        setProjects([{ ...projectsFixture[0], notes: [{ ...projectsFixture[0].notes[1], content: "Replaced body" }] }]);
+        await flushEffects();
+        expect(search.searchResults()).toEqual([]);
+        setProjects([]);
+        await flushEffects();
+        expect(search.searchResults()).toEqual([]);
+    });
+
+    it("reports remote search failures and retries on reopening", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const { search } = setup("needle");
+        remote.mockRejectedValueOnce(new Error("offline"));
+        search.openSearch();
+        await flushEffects();
+        await vi.advanceTimersByTimeAsync(500);
+        await flushEffects();
+        expect(search.searchStatus()).toMatch(/couldn.t search/i);
+        search.setSearchOpen(false);
+        await flushEffects();
+        search.openSearch();
+        await flushEffects();
+        await vi.advanceTimersByTimeAsync(500);
+        await flushEffects();
+        expect(search.searchStatus()).toBe("");
+    });
+
     it("starts closed with an empty query", () => {
         const { search } = setup();
         expect(search.searchOpen()).toBe(false);

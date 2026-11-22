@@ -1,5 +1,5 @@
 import { DEFAULT_NOTEBOOK_COLOR, MAX_SEARCH_RESULTS, NOTEBOOK_COLOR_COUNT } from "~/lib/constants/notes";
-import type { NoteItem, PendingDelete, Project, SearchResult } from "~/lib/types/notes";
+import type { NoteListItem, PendingDelete, Project, SearchResult } from "~/lib/types/notes";
 
 /** Generates a collision-resistant client-side id. */
 export function uid() {
@@ -75,7 +75,7 @@ export function pendingDeleteName(item: PendingDelete) {
 }
 
 /** Sorts notes by most recently updated first. */
-export function sortNotesByUpdated(notes: NoteItem[]): NoteItem[] {
+export function sortNotesByUpdated(notes: NoteListItem[]): NoteListItem[] {
     return [...notes].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 }
 
@@ -83,12 +83,12 @@ export function sortNotesByUpdated(notes: NoteItem[]): NoteItem[] {
  * Applies a persisted display order to a project's notes. Notes missing from the
  * order (e.g. freshly created) are kept at the front; unknown ids are ignored.
  */
-export function orderNotes(notes: NoteItem[], order: string[] | undefined): NoteItem[] {
+export function orderNotes(notes: NoteListItem[], order: string[] | undefined): NoteListItem[] {
     if (!order) return sortNotesByUpdated(notes);
 
     const byId = new Map(notes.map((note) => [note.id, note]));
     const seen = new Set<string>();
-    const result: NoteItem[] = [];
+    const result: NoteListItem[] = [];
 
     for (const note of notes) {
         if (!order.includes(note.id)) {
@@ -112,7 +112,7 @@ export function searchNotes(projects: Project[], rawQuery: string): SearchResult
     const results: SearchResult[] = [];
     for (const project of projects) {
         for (const note of project.notes) {
-            const score = fuzzyMatch(`${project.name} ${note.title} ${note.content}`, query);
+            const score = fuzzyMatch(`${project.name} ${note.title} ${note.content ?? ""}`, query);
             if (score < 0) continue;
             results.push({
                 projectId: project.id,
@@ -120,27 +120,13 @@ export function searchNotes(projects: Project[], rawQuery: string): SearchResult
                 projectName: project.name,
                 projectColor: project.color,
                 noteTitle: note.title || "Untitled",
-                snippet: noteSnippet(note.content),
+                snippet: note.content === undefined ? "" : noteSnippet(note.content),
                 score,
             });
         }
     }
     results.sort((a, b) => a.score - b.score);
     return results.slice(0, MAX_SEARCH_RESULTS);
-}
-
-/** Stable serialization of a note used to detect unsaved changes. */
-export function serializeNote(note: Pick<NoteItem, "id" | "title" | "content"> | null): string {
-    return JSON.stringify({
-        noteId: note?.id ?? "",
-        title: note?.title ?? "",
-        content: note?.content ?? "",
-    });
-}
-
-/** Stable serialization of a notebook used to detect unsaved renames. */
-export function serializeProject(project: Pick<Project, "id" | "name"> | null): string {
-    return JSON.stringify({ projectId: project?.id ?? "", name: project?.name ?? "" });
 }
 
 /** Counts words in note content for the editor toolbar. */

@@ -10,8 +10,6 @@ import {
     pendingDeleteTitle,
     relativeTime,
     searchNotes,
-    serializeNote,
-    serializeProject,
     sortNotesByUpdated,
     uid,
     wordCount,
@@ -209,27 +207,6 @@ describe("searchNotes", () => {
             ),
         });
         expect(searchNotes([many], "match")).toHaveLength(MAX_SEARCH_RESULTS);
-    });
-});
-
-describe("serialize helpers", () => {
-    it("serializes note identity fields and ignores updatedAt", () => {
-        const first = serializeNote(note({ updatedAt: "2024-01-01T00:00:00.000Z" }));
-        const second = serializeNote(note({ updatedAt: "2025-01-01T00:00:00.000Z" }));
-        expect(first).toBe(second);
-    });
-
-    it("detects title/content changes", () => {
-        expect(serializeNote(note({ title: "A" }))).not.toBe(serializeNote(note({ title: "B" })));
-    });
-
-    it("handles null inputs", () => {
-        expect(serializeNote(null)).toBe(JSON.stringify({ noteId: "", title: "", content: "" }));
-        expect(serializeProject(null)).toBe(JSON.stringify({ projectId: "", name: "" }));
-    });
-
-    it("serializes project identity fields", () => {
-        expect(serializeProject(project({ id: "p1", name: "N" }))).toBe(JSON.stringify({ projectId: "p1", name: "N" }));
     });
 });
 

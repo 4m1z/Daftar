@@ -24,6 +24,6 @@ export function useDebouncedValue<T>(source: Accessor<T>, delay: number, options
         },
     );
 
-    onCleanup(() => window.clearTimeout(timeout));
+    onCleanup(() => clearTimeout(timeout));
     return value;
 }

@@ -1,5 +1,7 @@
 import { createEffect, createMemo, createSignal, onSettled, type Accessor } from "solid-js";
 
+import { searchNotebookNotes } from "~/lib/actions/notes";
+import { MAX_SEARCH_RESULTS } from "~/lib/constants/notes";
 import type { Project, SearchResult } from "~/lib/types/notes";
 import { searchNotes } from "~/lib/utils/notes";
 
@@ -20,11 +22,45 @@ export function useNotesSearch(deps: SearchDeps) {
     const [searchIndex, setSearchIndex] = createSignal(0);
     const searchQuery = deps.query;
     const setSearchQuery = deps.setQuery;
+    const [remote, setRemote] = createSignal<{ term: string; results: SearchResult[]; error?: boolean }>();
+
+    createEffect(
+        () => searchOpen() ? searchQuery().trim() : "",
+        (term) => {
+            setRemote(undefined);
+            if (!term) return;
+            let current = true;
+            const timer = window.setTimeout(() => {
+                void searchNotebookNotes(term).then(
+                    (results) => { if (current) setRemote({ term, results }); },
+                    () => { if (current) setRemote({ term, results: [], error: true }); },
+                );
+            }, 180);
+            return () => { current = false; window.clearTimeout(timer); };
+        },
+    );
 
     let searchInputRef: HTMLInputElement | undefined;
     const registerSearchInput = (element: HTMLInputElement) => (searchInputRef = element);
 
-    const searchResults = createMemo<SearchResult[]>(() => searchNotes(deps.projects(), searchQuery()));
+    const searchResults = createMemo<SearchResult[]>(() => {
+        const query = searchQuery().trim();
+        const projects = deps.projects();
+        const local = searchNotes(projects, query);
+        const byId = new Map(local.map((result) => [result.noteId, result]));
+        const hits = remote();
+        if (hits?.term === query) {
+            for (const result of hits.results) {
+                const project = projects.find((item) => item.id === result.projectId);
+                const note = project?.notes.find((item) => item.id === result.noteId);
+                // Local edits and optimistic deletions take precedence over an older search response.
+                if (project && note && note.content === undefined) byId.set(note.id, {
+                    ...result, noteTitle: note.title || "Untitled", projectName: project.name, projectColor: project.color,
+                });
+            }
+        }
+        return [...byId.values()].sort((a, b) => a.score - b.score).slice(0, MAX_SEARCH_RESULTS);
+    });
 
     // Keep the highlighted result within bounds as results change.
     createEffect(
@@ -87,6 +123,9 @@ export function useNotesSearch(deps: SearchDeps) {
         searchIndex,
         setSearchIndex,
         searchResults,
+        searchStatus: () => !searchQuery().trim() ? "" : remote()?.error
+            ? "Couldn’t search note bodies. Close and reopen search to retry."
+            : !remote() ? "Searching note bodies…" : "",
         selectSearchResult,
         openSearch,
         moveSearchIndex,

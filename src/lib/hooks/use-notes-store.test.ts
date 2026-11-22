@@ -6,13 +6,16 @@ import type { NotesRoute } from "./use-notes-route";
 
 const mocks = vi.hoisted(() => ({
     runAction: vi.fn().mockResolvedValue({ ok: true }),
+    getNote: vi.fn((_book: string, id: string) => ({
+        id, title: "Selected note", content: "Body", updatedAt: "2026-08-23T00:00:00.000Z",
+    })),
     data: {
         projects: [{
             id: "p1",
             name: "Notebook",
             color: "1",
             isArchived: false,
-            notes: [{ id: "n1", title: "Selected note", content: "Body", updatedAt: "2026-08-23T00:00:00.000Z" }],
+            notes: [{ id: "n1", title: "Selected note", updatedAt: "2026-08-23T00:00:00.000Z" }],
         }],
         selectedProjectId: "p1",
         selectedNoteId: "n1",
@@ -26,14 +29,15 @@ vi.mock("@solidjs/router", () => ({
 
 vi.mock("~/lib/actions/notes", () => ({
     getNotesData: () => mocks.data,
+    getNotebookNote: mocks.getNote,
     notesAction: vi.fn(),
 }));
 
 import { useNotesStore } from "./use-notes-store";
 
-function setup() {
-    const [selectedProject] = createSignal("p1");
-    const [selectedNote, setSelectedNote] = createSignal("n1");
+function setup(noteId = "n1") {
+    const [selectedProject, setSelectedProject] = createSignal("p1");
+    const [selectedNote, setSelectedNote] = createSignal(noteId);
     const route = {
         selectedProject,
         selectedNote,
@@ -45,14 +49,54 @@ function setup() {
         setSplitMode: vi.fn(),
     } as unknown as NotesRoute;
     const { result, dispose } = renderReactive(() => useNotesStore(route));
-    return { store: result, route, setSelectedNote, dispose };
+    return { store: result, route, setSelectedNote, setSelectedProject, dispose };
 }
 
 beforeEach(() => {
     mocks.runAction.mockClear();
+    mocks.getNote.mockClear();
 });
 
 describe("useNotesStore creation", () => {
+    it("loads bodies only on selection without autosaving hydration", async () => {
+        const { store, setSelectedNote, dispose } = setup("");
+        await flushEffects();
+        expect(store.activeProject()?.notes[0]).not.toHaveProperty("content");
+        expect(mocks.getNote).not.toHaveBeenCalled();
+        setSelectedNote("n1");
+        await flushEffects();
+        expect(store.activeNote()?.content).toBe("Body");
+        expect(mocks.getNote).toHaveBeenCalledWith("p1", "n1");
+        setSelectedNote("missing");
+        await flushEffects();
+        expect(store.activeNote()).toBeNull();
+        expect(mocks.getNote).toHaveBeenCalledTimes(1);
+        expect(mocks.runAction).not.toHaveBeenCalled();
+        dispose();
+    });
+
+    it("orders optimistic note creation and deletion behind their notebook creation", async () => {
+        const { store, setSelectedProject, dispose } = setup("");
+        let finish!: (value: unknown) => void;
+        mocks.runAction.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+        store.addProject();
+        await flushEffects();
+        const book = store.projects().find((project) => project.id !== "p1")!;
+        setSelectedProject(book.id);
+        await flushEffects();
+        store.addNote();
+        await flushEffects();
+        const created = store.activeProject()!.notes.find((note) => note.title === "Untitled")!;
+        store.deleteNote(created.id);
+        await flushEffects();
+        expect(store.activeProject()!.notes.map((note) => note.id)).not.toContain(created.id);
+        expect(mocks.runAction).toHaveBeenCalledOnce();
+        finish({ ok: true });
+        await vi.waitFor(() => expect(mocks.runAction.mock.calls.map(([form]) => form.get("intent")))
+            .toEqual(["createProject", "createNote", "deleteNote"]));
+        dispose();
+    });
+
     it("creates a notebook without changing the current selection", async () => {
         const { store, route, dispose } = setup();
         await flushEffects();

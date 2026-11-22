@@ -1,93 +1,148 @@
-import { createEffect, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
 
 import { NOTE_SAVE_DELAY, PROJECT_SAVE_DELAY } from "~/lib/constants/notes";
-import type { NotesStore } from "./use-notes-store";
+import type { NotebookEdit, NoteFields, NoteItem } from "~/lib/types/notes";
 
-/**
- * Debounced autosave for the active note's content/title and for notebook
- * renames. It compares the current serialized payload against the store's saved
- * baseline so it only fires for genuine user edits (never for hydration or
- * freshly created records) and skips while a save is already in flight.
- */
-export function useNotesAutosave(store: NotesStore) {
-    let noteTimeout: number | undefined;
-    let projectTimeout: number | undefined;
-    let pendingNote: { payload: string; note: NonNullable<ReturnType<typeof store.activeNote>> } | undefined;
-    let pendingProject: { payload: string; project: NonNullable<ReturnType<typeof store.activeProject>> } | undefined;
+type Issue = { kind: "error" } | { kind: "conflict"; current: NoteItem };
+type SaveResult = { ok: true; note: NoteItem } | { ok: false; conflict: NoteItem };
+type Draft = { base: NoteItem; note: NoteItem; issue?: Issue; timer?: number; flight?: Promise<boolean> };
+const fields = ["title", "content"] as const;
 
-    const savePendingNote = () => {
-        const pending = pendingNote;
-        window.clearTimeout(noteTimeout);
-        noteTimeout = undefined;
-        pendingNote = undefined;
-        if (!pending) return;
-
-        void store
-            .submit({
-                intent: "updateNote",
-                noteId: pending.note.id,
-                title: pending.note.title,
-                content: pending.note.content,
-            })
-            .then((saved) => {
-                if (saved && store.activeNote()?.id === pending.note.id) store.markNoteSaved(pending.payload);
-            });
+export function useNotesAutosave(deps: {
+    selectedNote: Accessor<string>;
+    selectedProject: Accessor<string>;
+    display: (note: NoteItem) => void;
+    save: (id: string, edit: NotebookEdit) => Promise<SaveResult | null>;
+    rename: (id: string, name: string) => Promise<unknown>;
+}) {
+    const drafts = new Map<string, Draft>();
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+        event.preventDefault();
+        event.returnValue = true;
+    };
+    const [issues, setIssues] = createSignal(new Map<string, Issue>());
+    const report = (id: string, issue?: Issue) => {
+        const draft = drafts.get(id);
+        if (draft) draft.issue = issue;
+        setIssues((current) => {
+            if (!issue && !current.has(id)) return current;
+            const next = new Map(current);
+            if (issue) next.set(id, issue); else next.delete(id);
+            return next;
+        });
+    };
+    const forget = (id: string) => {
+        window.clearTimeout(drafts.get(id)?.timer);
+        drafts.delete(id);
+        if (!drafts.size) window.removeEventListener("beforeunload", beforeUnload);
+        report(id);
     };
 
-    const savePendingProject = () => {
-        const pending = pendingProject;
-        window.clearTimeout(projectTimeout);
-        projectTimeout = undefined;
-        pendingProject = undefined;
-        if (!pending) return;
-
-        void store
-            .submit({ intent: "renameProject", projectId: pending.project.id, name: pending.project.name })
-            .then((saved) => {
-                if (saved && store.activeProject()?.id === pending.project.id) store.markProjectSaved(pending.payload);
-            });
+    // A later keystroke must not acquire a remote body as its baseline unless it was based on that body.
+    const reconcile = (draft: Draft, from: NoteItem, current: NoteItem, rejected = false) => {
+        const note = { ...current };
+        let conflict = rejected || draft.issue?.kind === "conflict";
+        for (const field of fields) {
+            const local = draft.note[field];
+            if (local === from[field]) continue;
+            if (current[field] !== from[field] && current[field] !== local) conflict = true;
+            note[field] = local;
+        }
+        draft.base = current;
+        draft.note = note;
+        if (fields.every((key) => note[key] === current[key])) forget(note.id);
+        else report(note.id, conflict ? { kind: "conflict", current } : undefined);
+        deps.display(note);
     };
 
-    // Debounced autosave for note edits. Pending edits are preserved across
-    // in-flight saves so rapid navigation never drops the latest content:
-    // switching notes flushes the previous note immediately, while staying on
-    // the same note keeps the pending payload until the save gate reopens.
-    createEffect(
-        () => ({ payload: store.notePayload(), note: store.activeNote(), saving: store.isSaving() }),
-        ({ payload, note, saving }) => {
-            if (pendingNote && pendingNote.note.id !== note?.id) savePendingNote();
-            window.clearTimeout(noteTimeout);
-            noteTimeout = undefined;
-            if (!store.hasLoaded() || !note || payload === store.getSavedNote()) {
-                pendingNote = undefined;
-                return;
+    const flush = (id: string): Promise<boolean> => {
+        const draft = drafts.get(id);
+        if (!draft) return Promise.resolve(true);
+        window.clearTimeout(draft.timer);
+        if (draft.flight) return draft.flight;
+        const persist = async () => {
+            while (drafts.get(id) === draft && !draft.issue) {
+                const { base, note } = draft;
+                const edit: NotebookEdit = {};
+                for (const key of fields) {
+                    if (note[key] !== base[key]) edit[key] = { before: base[key], after: note[key] };
+                }
+                if (!edit.title && !edit.content) { forget(id); break; }
+                const result = await deps.save(id, edit);
+                if (drafts.get(id) !== draft) continue;
+                if (!result) { report(id, { kind: "error" }); break; }
+                if (result.ok) reconcile(draft, note, result.note);
+                else reconcile(draft, base, result.conflict, true);
             }
-            pendingNote = { payload, note };
-            if (saving) return;
-            noteTimeout = window.setTimeout(savePendingNote, NOTE_SAVE_DELAY);
-        },
-    );
+            return !drafts.has(id);
+        };
+        return draft.flight = persist().finally(() => { draft.flight = undefined; });
+    };
 
-    // Debounced autosave for notebook renames.
-    createEffect(
-        () => ({ payload: store.projectPayload(), project: store.activeProject(), saving: store.isSaving() }),
-        ({ payload, project, saving }) => {
-            if (pendingProject && pendingProject.project.id !== project?.id) savePendingProject();
-            window.clearTimeout(projectTimeout);
-            projectTimeout = undefined;
-            if (!store.hasLoaded() || !project || payload === store.getSavedProject()) {
-                pendingProject = undefined;
-                return;
-            }
-            pendingProject = { payload, project };
-            if (saving) return;
-            projectTimeout = window.setTimeout(savePendingProject, PROJECT_SAVE_DELAY);
-        },
-    );
+    const patch = (opened: NoteItem, values: Partial<NoteFields>) => {
+        const draft = drafts.get(opened.id) ?? { base: opened, note: opened };
+        draft.note = { ...draft.note, ...values, updatedAt: new Date().toISOString() };
+        drafts.set(opened.id, draft);
+        window.addEventListener("beforeunload", beforeUnload);
+        deps.display(draft.note);
+        window.clearTimeout(draft.timer);
+        if (!draft.flight && !draft.issue) {
+            draft.timer = window.setTimeout(() => void flush(draft.note.id), NOTE_SAVE_DELAY);
+        }
+    };
+    const retryNoteSave = () => {
+        const id = deps.selectedNote();
+        if (drafts.get(id)?.issue?.kind !== "error") return;
+        report(id);
+        void flush(id);
+    };
+    const keepBothVersions = () => {
+        const id = deps.selectedNote();
+        const draft = drafts.get(id);
+        if (!draft || draft.issue?.kind !== "conflict") return;
+        const { base, note } = draft;
+        draft.note = { ...base, content: `${base.content}\n\n## Recovered draft: ${note.title || "Untitled"}\n\n${note.content}` };
+        report(id);
+        deps.display(draft.note);
+        void flush(id);
+    };
+    const useSavedVersion = () => {
+        const id = deps.selectedNote();
+        const draft = drafts.get(id);
+        if (!draft?.issue) return;
+        forget(id);
+        deps.display(draft.base);
+    };
 
+    let pendingRename: { id: string; name: string } | undefined;
+    let renameTimer: number | undefined;
+    let renameFlight: Promise<unknown> = Promise.resolve();
+    const flushRename = () => {
+        window.clearTimeout(renameTimer);
+        const pending = pendingRename;
+        pendingRename = undefined;
+        if (pending) renameFlight = renameFlight.then(() => deps.rename(pending.id, pending.name));
+    };
+    const rename = (id: string, name: string) => {
+        if (pendingRename && pendingRename.id !== id) flushRename();
+        pendingRename = { id, name };
+        window.clearTimeout(renameTimer);
+        renameTimer = window.setTimeout(flushRename, PROJECT_SAVE_DELAY);
+    };
+
+    createEffect(deps.selectedNote, (id, previous) => {
+        if (previous && previous !== id) void flush(previous);
+    });
+    createEffect(deps.selectedProject, (id) => {
+        if (pendingRename && id !== pendingRename.id) flushRename();
+    });
     onCleanup(() => {
         if (typeof window === "undefined") return;
-        savePendingNote();
-        savePendingProject();
+        for (const id of drafts.keys()) void flush(id);
+        window.removeEventListener("beforeunload", beforeUnload);
+        flushRename();
     });
+
+    return { patch, forget, rename, noteIssue: () => issues().get(deps.selectedNote()),
+        keepBothVersions, useSavedVersion, retryNoteSave };
 }

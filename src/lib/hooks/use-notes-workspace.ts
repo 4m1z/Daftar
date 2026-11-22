@@ -4,7 +4,6 @@ import { useTheme } from "~/components/ui/theme";
 
 import { useEditorMode } from "./use-editor-mode";
 import { useNoteDeletion } from "./use-note-deletion";
-import { useNotesAutosave } from "./use-notes-autosave";
 import { useNotesSearch } from "./use-notes-search";
 import { useNotesRoute } from "./use-notes-route";
 import { useNotesStore } from "./use-notes-store";
@@ -18,16 +17,13 @@ export function useNotesWorkspace() {
 
     const route = useNotesRoute();
     const store = useNotesStore(route);
-    useNotesAutosave(store);
 
     createEffect(
-        () => {
-            const projects = store.projects();
-            // Optimistic notes can be selected before server data catches up.
-            return store.hasLoaded() ? route.canonicalPath(projects) : null;
-        },
+        () => route.canonicalPath(store.projects()),
         (path) => {
-            if (path) queueMicrotask(() => route.replacePath(path));
+            if (path) queueMicrotask(() => {
+                if (path === route.canonicalPath(store.projects())) route.replacePath(path);
+            });
         },
     );
 
@@ -162,6 +158,10 @@ export function useNotesWorkspace() {
         preview: store.preview,
         setPreview: store.setPreview,
         isSaving: store.isSaving,
+        noteIssue: store.noteIssue,
+        keepBothVersions: store.keepBothVersions,
+        useSavedVersion: store.useSavedVersion,
+        retryNoteSave: store.retryNoteSave,
         pickProject: store.pickProject,
         showRoot: store.showRoot,
         addProject,
