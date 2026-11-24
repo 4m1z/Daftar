@@ -1,5 +1,50 @@
 # Upstream notes sync
 
+## 2026-11-24 — reviewed through `d62967f`
+
+Reviewed `ad37cf0..d62967f`, oldest first. The range contains one mixed commit.
+Daftar started at `cfcdc36`; existing untracked `.opencode/` work was preserved.
+The local, gitignored `AGENTS.md` checkpoint is now `d62967f`.
+
+| Upstream | Decision |
+| --- | --- |
+| `d62967f` | Notes portions synced as `99d9396`: component lifecycle setup, async Excalidraw loading, and first-slash menu positioning. Exclusions below. |
+
+### Adaptation and exclusions
+
+- Private synchronous setup functions own resource refs, subscriptions, and cleanup in the
+  editor, Markdown diagrams, drawing modal, slash menu, preview panel, templates dialog,
+  workspace provider, and notes route layout.
+- Preserved Daftar's props-based templates/editor, static route imports, stable router-root
+  workspace, escaped SSR previews, unsaved-drawing guards, and `source: "daftar"` metadata.
+- Explicit slash-menu positioning no longer reads Solid 2's still-uncommitted open signal;
+  viewport callbacks retain the open-state guard. The upstream browser regression is covered
+  here by a real-CodeMirror Vitest test.
+- Excluded daily/agent/backlog, auth, public Home/About/language/reading-progress, post/project
+  management, and app-wide SidebarLayout/Document/theme refactors. These belong to the blog's
+  shell and workflows outside the notes source paths. Upstream-only documentation and test
+  fixtures were not copied.
+- No schema migration or dependency change.
+
+### Verification
+
+- Existing baseline: 155 tests passed. The new first-slash test failed before the fix and
+  passed afterward.
+- Before the sync commit: 22 test files / 156 tests, `bun run typecheck`, production build,
+  and `git diff --check` passed. Fresh read-only review found no issues.
+- `playwright-cli` Chromium checks against the production build and disposable SQLite passed:
+  first-slash position/Escape and filtered insertion; captured sidebar shortcut; template
+  focus/current-note fill/Escape/remount; light/dark/Omablue diagrams; drawing mount/cancel,
+  unsaved-change recovery, save/reload and preview editing; editor/preview remounts, note
+  navigation, 375px layout, and private no-store SSR.
+- A database self-check confirmed the saved rectangle, Daftar drawing metadata, and a persisted
+  edit made after remounting. All browser writes used a disposable database.
+- Diagnostics: build reported large chunks; Excalidraw logged font-worker subsetting fallback
+  while rendered diagrams passed. Development-server hydration warnings were also observed;
+  the production checks above passed.
+
+Firefox, WebKit, and deployment were not exercised. No remaining sync blockers.
+
 ## 2026-11-23 — reviewed through `ad37cf0`
 
 Reviewed `a2fb0ee..ad37cf0` from `~/Personal/amirahmadzadeh.com`, oldest first, on November 22–23.
