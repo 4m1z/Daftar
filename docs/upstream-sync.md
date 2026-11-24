@@ -42,6 +42,9 @@ The local, gitignored `AGENTS.md` checkpoint is now `d62967f`.
 - Diagnostics: build reported large chunks; Excalidraw logged font-worker subsetting fallback
   while rendered diagrams passed. Development-server hydration warnings were also observed;
   the production checks above passed.
+- A disposable checkout of pre-sync `cfcdc36` reproduced the hydration/SSR-preload and
+  font-worker diagnostics. Cancelled baseline SSR responses also logged stream-close errors;
+  the synced server logged an interrupted-stream pipe error during browser navigation.
 
 Firefox, WebKit, and deployment were not exercised. No remaining sync blockers.
 
