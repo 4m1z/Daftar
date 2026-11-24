@@ -2,18 +2,17 @@ import { createEffect, For, onSettled, Show } from "solid-js";
 
 import { getFilteredCommands } from "~/components/editor/slash-commands";
 
-/** Floating slash-command list. Keyboard handling lives in the editor keymap. */
-export function SlashCommandMenu(props: {
+type SlashCommandMenuProps = {
     query: string;
     position: { top: number; left: number } | null;
     selectedIndex: number;
     onSelect: (command: ReturnType<typeof getFilteredCommands>[number]) => void;
     onHover: (index: number) => void;
     onClose: () => void;
-}) {
-    let menuRef: HTMLDivElement | undefined;
+};
 
-    const filteredCommands = () => getFilteredCommands(props.query);
+function setup(props: SlashCommandMenuProps) {
+    let menuRef: HTMLDivElement | undefined;
 
     // Click outside closes without stealing the click that selected a command.
     onSettled(() => {
@@ -34,11 +33,19 @@ export function SlashCommandMenu(props: {
         },
     );
 
+    return (element: HTMLDivElement) => { menuRef = element; };
+}
+
+/** Floating slash-command list. Keyboard handling lives in the editor keymap. */
+export function SlashCommandMenu(props: SlashCommandMenuProps) {
+    const registerMenu = setup(props);
+    const filteredCommands = () => getFilteredCommands(props.query);
+
     return (
         <Show when={props.position}>
             {(position) => (
                 <div
-                    ref={menuRef}
+                    ref={registerMenu}
                     class="slash-command-menu fixed z-50 w-72 max-w-[calc(100vw-1rem)] rounded-xl border shadow-2xl"
                     style={{
                         top: `${position().top}px`,

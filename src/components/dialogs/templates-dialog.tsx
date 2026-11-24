@@ -20,6 +20,21 @@ const emptyForm = (): TemplateInput => ({
     category: DEFAULT_TEMPLATE_CATEGORY,
 });
 
+function setup(close: () => void) {
+    let searchInput: HTMLInputElement | undefined;
+    onSettled(() => {
+        searchInput?.focus();
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            close();
+        };
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    });
+    return (element: HTMLInputElement) => { searchInput = element; };
+}
+
 /** Template picker and editor, opened from the notebooks rail. */
 export function TemplatesDialog(props: {
     mode: "pick" | "manage";
@@ -32,11 +47,11 @@ export function TemplatesDialog(props: {
     onDelete: (id: string) => void;
     onDuplicate: (id: string) => string | undefined;
 }) {
+    const registerSearchInput = setup(() => props.onClose());
     const [search, setSearch] = createSignal("");
     const [selectedId, setSelectedId] = createSignal<string | null>(null);
     const [form, setForm] = createSignal<TemplateInput>(emptyForm());
     const [confirmDelete, setConfirmDelete] = createSignal(false);
-    let searchInput: HTMLInputElement | undefined;
 
     const filtered = createMemo(() => {
         const query = search().trim().toLowerCase();
@@ -72,7 +87,7 @@ export function TemplatesDialog(props: {
         setForm(emptyForm());
     };
 
-    const useActiveNote = () => {
+    const fillFromActiveNote = () => {
         const note = props.activeNote;
         if (!note) return;
         setSelectedId(null);
@@ -120,17 +135,6 @@ export function TemplatesDialog(props: {
             if (copy) pick(copy);
         }
     };
-
-    onSettled(() => {
-        searchInput?.focus();
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            props.onClose();
-        };
-        document.addEventListener("keydown", handleKeyDown);
-        return () => document.removeEventListener("keydown", handleKeyDown);
-    });
 
     // Keep the form in sync when the optimistically created template lands.
     createEffect(
@@ -216,7 +220,7 @@ export function TemplatesDialog(props: {
                     >
                         <div class="shrink-0 p-2">
                             <input
-                                ref={searchInput}
+                                ref={registerSearchInput}
                                 value={search()}
                                 onInput={(event) => setSearch(event.currentTarget.value)}
                                 placeholder="Search templates…"
@@ -300,7 +304,7 @@ export function TemplatesDialog(props: {
                 <Show when={props.activeNote}>
                                     <button
                                         type="button"
-                                        onClick={useActiveNote}
+                                        onClick={fillFromActiveNote}
                                         class="flex w-full items-center justify-center gap-1.5 rounded border border-dashed px-3 py-2 text-[12px] transition-colors hover:bg-[var(--db-surface2)] focus-visible:outline-2 focus-visible:outline-offset-1"
                                         style={{
                                             "border-color": "var(--db-border)",

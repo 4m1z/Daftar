@@ -27,11 +27,13 @@ export function NoteEditorPanel(props: {
     );
 }
 
-export function NotePreviewPanel(props: {
+type NotePreviewPanelProps = {
     note: Accessor<NoteItem | null>;
     onChange: (value: string) => void;
     mobile?: boolean;
-}) {
+};
+
+function setup(props: NotePreviewPanelProps) {
     const source = useDebouncedValue(
         () => props.note()?.content ?? "",
         250,
@@ -39,6 +41,11 @@ export function NotePreviewPanel(props: {
     );
     const [interactive, setInteractive] = createSignal(false);
     onSettled(() => { setInteractive(true); });
+    return { source, interactive };
+}
+
+export function NotePreviewPanel(props: NotePreviewPanelProps) {
+    const { source, interactive } = setup(props);
     const panelClass = () => props.mobile
         ? "notes-preview min-h-full px-5 py-5 sm:px-8 sm:py-6"
         : "notes-preview min-h-full px-5 py-6 md:px-8 md:py-8";

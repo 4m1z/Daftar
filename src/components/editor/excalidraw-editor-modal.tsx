@@ -84,12 +84,14 @@ export function replaceExcalidrawFence(content: string, rawScene: string, replac
     return null;
 }
 
-export function ExcalidrawEditorModal(props: {
+type Props = {
     initialScene: ExcalidrawScene | null;
     theme: Theme;
     onSave: (fencedBlock: string) => void;
     onClose: () => void;
-}) {
+};
+
+function setup(props: Props, requestClose: () => void) {
     let host: HTMLDivElement | undefined;
     let reactRoot: ReactRoot | undefined;
     const startingScene = initialData(props.initialScene);
@@ -98,11 +100,6 @@ export function ExcalidrawEditorModal(props: {
     let dirty = false;
     const [loading, setLoading] = createSignal(true);
     const [loadError, setLoadError] = createSignal("");
-
-    const requestClose = () => {
-        if (dirty && !window.confirm("Discard your unsaved drawing changes?")) return;
-        props.onClose();
-    };
 
     onSettled(() => {
         let cancelled = false;
@@ -115,13 +112,14 @@ export function ExcalidrawEditorModal(props: {
         };
         window.addEventListener("keydown", handleKeyDown, true);
 
-        void Promise.all([
-            import("react"),
-            import("react-dom/client"),
-            import("@excalidraw/excalidraw"),
-            import("@excalidraw/excalidraw/index.css"),
-        ])
-            .then(([React, ReactDom, ExcalidrawModule]) => {
+        const loadEditor = async () => {
+            try {
+                const [React, ReactDom, ExcalidrawModule] = await Promise.all([
+                    import("react"),
+                    import("react-dom/client"),
+                    import("@excalidraw/excalidraw"),
+                    import("@excalidraw/excalidraw/index.css"),
+                ]);
                 if (cancelled || !host) return;
                 reactRoot = ReactDom.createRoot(host);
                 reactRoot.render(
@@ -153,12 +151,13 @@ export function ExcalidrawEditorModal(props: {
                     }),
                 );
                 setLoading(false);
-            })
-            .catch((error: unknown) => {
+            } catch (error: unknown) {
                 if (cancelled) return;
                 setLoading(false);
                 setLoadError(error instanceof Error ? error.message : String(error));
-            });
+            }
+        };
+        void loadEditor();
 
         return () => {
             cancelled = true;
@@ -167,6 +166,22 @@ export function ExcalidrawEditorModal(props: {
             reactRoot?.unmount();
         };
     });
+
+    return {
+        loading,
+        loadError,
+        isDirty: () => dirty,
+        getScene: () => scene,
+        registerHost: (element: HTMLDivElement) => { host = element; },
+    };
+}
+
+export function ExcalidrawEditorModal(props: Props) {
+    const requestClose = () => {
+        if (isDirty() && !window.confirm("Discard your unsaved drawing changes?")) return;
+        props.onClose();
+    };
+    const { loading, loadError, isDirty, getScene, registerHost } = setup(props, requestClose);
 
     return (
         <Portal>
@@ -204,7 +219,7 @@ export function ExcalidrawEditorModal(props: {
                         </button>
                         <button
                             type="button"
-                            onClick={() => props.onSave(toFencedBlock(scene))}
+                            onClick={() => props.onSave(toFencedBlock(getScene()))}
                             disabled={loading() || !!loadError()}
                             class={`rounded-md px-3 py-1.5 text-xs font-semibold
                                 text-white transition-opacity disabled:opacity-40`}
@@ -215,7 +230,7 @@ export function ExcalidrawEditorModal(props: {
                     </div>
                 </header>
                 <div class="relative min-h-0 flex-1 bg-white">
-                    <div ref={host} class="h-full w-full" />
+                    <div ref={registerHost} class="h-full w-full" />
                     <Show when={loading()}>
                         <div class="absolute inset-0 grid place-items-center bg-white text-sm text-zinc-500">
                             Loading Excalidraw…

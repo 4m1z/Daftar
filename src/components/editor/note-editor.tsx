@@ -3,7 +3,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { searchKeymap } from "@codemirror/search";
-import { Compartment, EditorSelection, EditorState, Prec } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, Prec, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { vim } from "@replit/codemirror-vim";
@@ -154,24 +154,113 @@ function getThemeExtensions(theme: Theme) {
     return theme !== "light" ? [highlighting, darkTheme] : [highlighting, lightTheme];
 }
 
-export function NoteEditor(props: {
+type NoteEditorProps = {
     initialValue: string;
     onChange: (value: string) => void;
     placeholder?: string;
     theme: Theme;
     vimMode: boolean;
+};
+
+function setup(props: NoteEditorProps, ui: {
+    slashKeymap: Extension;
+    slashMenuOpen: () => boolean;
+    syncSlashMenu: (state: EditorState, alreadyOpen: boolean) => void;
+    updateSlashPosition: (editor: EditorView) => void;
 }) {
     let container: HTMLDivElement | undefined;
     let view: EditorView | undefined;
     let syncingValue = false;
     const themeCompartment = new Compartment();
     const vimCompartment = new Compartment();
+
+    onSettled(() => {
+        if (!container) return;
+        const state = EditorState.create({
+            doc: props.initialValue,
+            extensions: [
+                vimCompartment.of(props.vimMode ? vim() : []),
+                drawSelection(),
+                history(),
+                markdown({ base: markdownLanguage, codeLanguages: languages }),
+                themeCompartment.of(getThemeExtensions(props.theme)),
+                cmPlaceholder(props.placeholder ?? "# Start writing…"),
+                ui.slashKeymap,
+                keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+                EditorView.lineWrapping,
+                EditorView.updateListener.of((update) => {
+                    if (syncingValue) return;
+                    if (update.docChanged) props.onChange(update.state.doc.toString());
+                    if (!update.docChanged && !update.selectionSet) return;
+                    if (ui.slashMenuOpen()) {
+                        ui.syncSlashMenu(update.state, true);
+                        return;
+                    }
+                    if (!update.docChanged) return;
+                    const head = update.state.selection.main.head;
+                    if (update.state.doc.length !== update.startState.doc.length + 1) return;
+                    if (update.state.doc.sliceString(head - 1, head) === "/") ui.syncSlashMenu(update.state, false);
+                }),
+            ],
+        });
+        view = new EditorView({ state, parent: container });
+        const editor = view;
+        const handleViewportChange = () => {
+            if (ui.slashMenuOpen()) ui.updateSlashPosition(editor);
+        };
+        editor.scrollDOM.addEventListener("scroll", handleViewportChange, { passive: true });
+        window.addEventListener("resize", handleViewportChange);
+        return () => {
+            editor.scrollDOM.removeEventListener("scroll", handleViewportChange);
+            window.removeEventListener("resize", handleViewportChange);
+            editor.destroy();
+        };
+    });
+
+    createEffect(
+        () => props.theme,
+        (theme) => {
+            view?.dispatch({ effects: themeCompartment.reconfigure(getThemeExtensions(theme)) });
+        },
+    );
+
+    createEffect(
+        () => props.vimMode,
+        (enabled) => {
+            view?.dispatch({ effects: vimCompartment.reconfigure(enabled ? vim() : []) });
+        },
+    );
+
+    createEffect(
+        () => props.initialValue,
+        (value) => {
+            if (!view || view.state.doc.toString() === value) return;
+            const cursor = Math.min(view.state.selection.main.head, value.length);
+            syncingValue = true;
+            try {
+                view.dispatch({
+                    changes: { from: 0, to: view.state.doc.length, insert: value },
+                    selection: EditorSelection.cursor(cursor),
+                });
+            } finally {
+                syncingValue = false;
+            }
+        },
+    );
+
+    return {
+        getView: () => view,
+        registerContainer: (element: HTMLDivElement) => { container = element; },
+    };
+}
+
+export function NoteEditor(props: NoteEditorProps) {
     const [drawing, setDrawing] = createSignal<{
         initialScene: ExcalidrawScene | null;
         replaceRange: { from: number; to: number } | null;
     } | null>(null);
 
-    const openDrawing = (editor = view) => {
+    const openDrawing = (editor = getView()) => {
         if (!editor) return false;
         const selection = editor.state.selection.main;
         const line = editor.state.doc.lineAt(selection.from);
@@ -203,8 +292,8 @@ export function NoteEditor(props: {
         setSlashIndex(0);
     };
 
-    const updateSlashPosition = (editor = view) => {
-        if (!editor || !slashMenuOpen()) return;
+    const updateSlashPosition = (editor = getView()) => {
+        if (!editor) return;
         const coords = editor.coordsAtPos(slashFrom);
         if (!coords) return closeSlashMenu();
         setSlashPosition({
@@ -282,7 +371,7 @@ export function NoteEditor(props: {
     );
 
     const saveDrawing = (fencedBlock: string) => {
-        const editor = view;
+        const editor = getView();
         const current = drawing();
         if (!editor || !current) return;
         if (current.replaceRange) {
@@ -305,82 +394,17 @@ export function NoteEditor(props: {
         editor.focus();
     };
 
-    onSettled(() => {
-        if (!container) return;
-        const state = EditorState.create({
-            doc: props.initialValue,
-            extensions: [
-                vimCompartment.of(props.vimMode ? vim() : []),
-                drawSelection(),
-                history(),
-                markdown({ base: markdownLanguage, codeLanguages: languages }),
-                themeCompartment.of(getThemeExtensions(props.theme)),
-                cmPlaceholder(props.placeholder ?? "# Start writing…"),
-                slashKeymap,
-                keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
-                EditorView.lineWrapping,
-                EditorView.updateListener.of((update) => {
-                    if (syncingValue) return;
-                    if (update.docChanged) props.onChange(update.state.doc.toString());
-                    if (!update.docChanged && !update.selectionSet) return;
-                    if (slashMenuOpen()) {
-                        syncSlashMenu(update.state, true);
-                        return;
-                    }
-                    if (!update.docChanged) return;
-                    const head = update.state.selection.main.head;
-                    if (update.state.doc.length !== update.startState.doc.length + 1) return;
-                    if (update.state.doc.sliceString(head - 1, head) === "/") syncSlashMenu(update.state, false);
-                }),
-            ],
-        });
-        view = new EditorView({ state, parent: container });
-        const editor = view;
-        const handleViewportChange = () => updateSlashPosition(editor);
-        editor.scrollDOM.addEventListener("scroll", handleViewportChange, { passive: true });
-        window.addEventListener("resize", handleViewportChange);
-        return () => {
-            editor.scrollDOM.removeEventListener("scroll", handleViewportChange);
-            window.removeEventListener("resize", handleViewportChange);
-            editor.destroy();
-        };
+    const { getView, registerContainer } = setup(props, {
+        slashKeymap,
+        slashMenuOpen,
+        syncSlashMenu,
+        updateSlashPosition,
     });
-
-    createEffect(
-        () => props.theme,
-        (theme) => {
-            view?.dispatch({ effects: themeCompartment.reconfigure(getThemeExtensions(theme)) });
-        },
-    );
-
-    createEffect(
-        () => props.vimMode,
-        (enabled) => {
-            view?.dispatch({ effects: vimCompartment.reconfigure(enabled ? vim() : []) });
-        },
-    );
-
-    createEffect(
-        () => props.initialValue,
-        (value) => {
-            if (!view || view.state.doc.toString() === value) return;
-            const cursor = Math.min(view.state.selection.main.head, value.length);
-            syncingValue = true;
-            try {
-                view.dispatch({
-                    changes: { from: 0, to: view.state.doc.length, insert: value },
-                    selection: EditorSelection.cursor(cursor),
-                });
-            } finally {
-                syncingValue = false;
-            }
-        },
-    );
 
     return (
         <div class="relative h-full min-h-0 overflow-hidden" style={{ background: "var(--db-bg)" }}>
             <div
-                ref={container}
+                ref={registerContainer}
                 class={
                     props.theme === "light"
                         ? "h-full min-h-0 overflow-hidden"
@@ -409,7 +433,7 @@ export function NoteEditor(props: {
                         onSave={saveDrawing}
                         onClose={() => {
                             setDrawing(null);
-                            view?.focus();
+                            getView()?.focus();
                         }}
                     />
                 )}
@@ -420,7 +444,10 @@ export function NoteEditor(props: {
                     position={slashPosition()}
                     selectedIndex={slashIndex()}
                     onHover={setSlashIndex}
-                    onSelect={(command) => view && applySlashCommand(view, command)}
+                    onSelect={(command) => {
+                        const view = getView();
+                        if (view) applySlashCommand(view, command);
+                    }}
                     onClose={closeSlashMenu}
                 />
             </Show>

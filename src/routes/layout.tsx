@@ -8,6 +8,20 @@ import { NotebookSidebar } from "~/components/layout/notebook-sidebar";
 import { NotesListSidebar } from "~/components/layout/notes-list-sidebar";
 import { useNotesWorkspaceContext } from "~/lib/context/notes-workspace";
 
+function setup(compact: () => boolean, toggleSidebar: () => void) {
+    // Capture before CodeMirror's Mod-/ comment binding.
+    onSettled(() => {
+        const handleSidebarToggle = (event: KeyboardEvent) => {
+            if (compact() || !(event.ctrlKey || event.metaKey) || event.key !== "/") return;
+            event.preventDefault();
+            event.stopPropagation();
+            toggleSidebar();
+        };
+        document.addEventListener("keydown", handleSidebarToggle, true);
+        return () => document.removeEventListener("keydown", handleSidebarToggle, true);
+    });
+}
+
 function NotesWorkspaceLayout(props: ParentProps) {
     const { workspace: ws, deviceLayout } = useNotesWorkspaceContext();
 
@@ -32,17 +46,7 @@ function NotesWorkspaceLayout(props: ParentProps) {
     const compact = createMemo(() => deviceLayout() === "mobile");
     const focused = () => ws.focusMode();
 
-    // Capture before CodeMirror's Mod-/ comment binding.
-    onSettled(() => {
-        const handleSidebarToggle = (event: KeyboardEvent) => {
-            if (compact() || !(event.ctrlKey || event.metaKey) || event.key !== "/") return;
-            event.preventDefault();
-            event.stopPropagation();
-            ws.toggleSidebar();
-        };
-        document.addEventListener("keydown", handleSidebarToggle, true);
-        return () => document.removeEventListener("keydown", handleSidebarToggle, true);
-    });
+    setup(compact, ws.toggleSidebar);
 
     const notebooksActive = () => {
         if (focused()) return false;

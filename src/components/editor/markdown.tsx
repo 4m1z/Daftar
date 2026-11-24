@@ -236,27 +236,13 @@ function enhanceDiagrams(container: HTMLDivElement, onEditExcalidraw?: (source: 
     }
 }
 
-export function Markdown(props: { source: string; class?: string; onChange?: (source: string) => void }) {
+type MarkdownProps = { source: string; class?: string; onChange?: (source: string) => void };
+
+function setup(props: MarkdownProps, editExcalidraw: (source: string) => void) {
     let container: HTMLDivElement | undefined;
     let renderVersion = 0;
     let themeObserver: MutationObserver | null = null;
     let lastTheme: DiagramTheme | null = null;
-    const html = createMemo(() => renderGithubAlerts(marked.parse(props.source) as string));
-    const [editingDrawing, setEditingDrawing] = createSignal<{ source: string; scene: ExcalidrawScene } | null>(null);
-
-    const editExcalidraw = (source: string) => {
-        const parsed = parseExcalidrawScene(source);
-        if ("error" in parsed) return;
-        setEditingDrawing({ source, scene: parsed.scene });
-    };
-
-    const saveExcalidraw = (fencedBlock: string) => {
-        const editing = editingDrawing();
-        if (!editing) return;
-        const updated = replaceExcalidrawFence(props.source, editing.source, fencedBlock);
-        if (updated !== null) props.onChange?.(updated);
-        setEditingDrawing(null);
-    };
 
     createEffect(
         () => props.source,
@@ -296,9 +282,32 @@ export function Markdown(props: { source: string; class?: string; onChange?: (so
         themeObserver = null;
     });
 
+    return (element: HTMLDivElement) => { container = element; };
+}
+
+export function Markdown(props: MarkdownProps) {
+    const html = createMemo(() => renderGithubAlerts(marked.parse(props.source) as string));
+    const [editingDrawing, setEditingDrawing] = createSignal<{ source: string; scene: ExcalidrawScene } | null>(null);
+
+    const editExcalidraw = (source: string) => {
+        const parsed = parseExcalidrawScene(source);
+        if ("error" in parsed) return;
+        setEditingDrawing({ source, scene: parsed.scene });
+    };
+
+    const saveExcalidraw = (fencedBlock: string) => {
+        const editing = editingDrawing();
+        if (!editing) return;
+        const updated = replaceExcalidrawFence(props.source, editing.source, fencedBlock);
+        if (updated !== null) props.onChange?.(updated);
+        setEditingDrawing(null);
+    };
+
+    const registerContainer = setup(props, editExcalidraw);
+
     return (
         <>
-            <div ref={container} class={props.class ?? "md-preview"} innerHTML={html()} />
+            <div ref={registerContainer} class={props.class ?? "md-preview"} innerHTML={html()} />
             <Show when={editingDrawing()} keyed>
                 {(editing) => (
                     <ExcalidrawEditorModal

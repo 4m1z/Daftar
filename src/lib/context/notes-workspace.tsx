@@ -13,7 +13,7 @@ const NotesWorkspaceContext = createContext<NotesWorkspaceContextValue>();
 
 const COMPACT_MEDIA = "(max-width: 1023px)";
 
-export function NotesWorkspaceProvider(props: ParentProps) {
+function setup() {
     const workspace = useNotesWorkspace();
     const serverLayout = createMemo(() => getDeviceLayout());
     // Viewport-responsive layout: SSR uses the server classification for first
@@ -32,6 +32,11 @@ export function NotesWorkspaceProvider(props: ParentProps) {
 
     const deviceLayout = createMemo(() => viewport() ?? serverLayout());
 
+    return { workspace, deviceLayout };
+}
+
+export function NotesWorkspaceProvider(props: ParentProps) {
+    const { workspace, deviceLayout } = setup();
     return <NotesWorkspaceContext value={{ workspace, deviceLayout }}>{props.children}</NotesWorkspaceContext>;
 }
 
