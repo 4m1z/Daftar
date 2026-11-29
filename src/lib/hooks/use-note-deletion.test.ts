@@ -57,28 +57,16 @@ describe("useNoteDeletion", () => {
         expect(deleteNote).not.toHaveBeenCalled();
     });
 
-    it("Escape cancels the pending deletion", async () => {
+    it.each(["Enter", "Escape"])("leaves %s handling to the dialog rather than a global listener", async (key) => {
         const { deletion, deleteNote } = setup();
         deletion.setPendingDelete({ kind: "note", id: "n1", title: "Note" });
         await flushEffects();
 
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        window.dispatchEvent(new KeyboardEvent("keydown", { key }));
         await flushEffects();
 
-        expect(deletion.pendingDelete()).toBeNull();
+        expect(deletion.pendingDelete()?.id).toBe("n1");
         expect(deleteNote).not.toHaveBeenCalled();
-    });
-
-    it("Enter confirms the pending deletion", async () => {
-        const { deletion, deleteProject } = setup();
-        deletion.setPendingDelete({ kind: "project", id: "p9", name: "Book" });
-        await flushEffects();
-
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
-        await flushEffects();
-
-        expect(deleteProject).toHaveBeenCalledWith("p9");
-        expect(deletion.pendingDelete()).toBeNull();
     });
 
     it("stops listening once the dialog closes", async () => {
