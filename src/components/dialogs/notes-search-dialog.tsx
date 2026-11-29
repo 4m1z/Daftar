@@ -2,6 +2,7 @@ import { createEffect, For, Show, type Accessor } from "solid-js";
 
 import type { WorkspaceSearchResult } from "~/lib/types/notes";
 import { notebookColor } from "~/lib/utils/notes";
+import { Dialog } from "./dialog";
 
 /** Command-palette style fuzzy search across all notebooks and notes. */
 export function NotesSearchDialog(props: {
@@ -40,16 +41,10 @@ export function NotesSearchDialog(props: {
 
     return (
         <Show when={props.open()}>
-            <div
+            <Dialog onClose={props.onClose} label="Search notes"
                 class={`fixed inset-0 z-50 flex items-start
                     justify-center px-4 pt-[10vh]`}
                 style={{ background: "rgba(0, 0, 0, 0.45)" }}
-                onMouseDown={(event) => {
-                    if (event.target === event.currentTarget) props.onClose();
-                }}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Search notes"
             >
                 <div
                     class={`flex w-full max-w-[640px] flex-col overflow-hidden
@@ -168,7 +163,7 @@ export function NotesSearchDialog(props: {
                         </span>
                     </div>
                 </div>
-            </div>
+            </Dialog>
         </Show>
     );
 }

@@ -100,6 +100,7 @@ export function useNotesSearch(deps: SearchDeps) {
         const handleKeyDown = (event: KeyboardEvent) => {
             const isFind = event.key.toLowerCase() === "k";
             if ((event.ctrlKey || event.metaKey) && isFind && !event.shiftKey && !event.altKey) {
+                if (!searchOpen() && document.querySelector("dialog[open]")) return;
                 event.preventDefault();
                 event.stopPropagation();
                 openSearch();

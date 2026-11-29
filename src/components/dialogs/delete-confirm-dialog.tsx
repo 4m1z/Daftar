@@ -2,6 +2,7 @@ import { Show, type Accessor } from "solid-js";
 
 import type { PendingDelete } from "~/lib/types/notes";
 import { pendingDeleteName, pendingDeleteTitle } from "~/lib/utils/notes";
+import { Dialog } from "./dialog";
 
 /** Modal confirming deletion of a notebook or a note. */
 export function DeleteConfirmDialog(props: {
@@ -12,15 +13,9 @@ export function DeleteConfirmDialog(props: {
     return (
         <Show when={props.pending()}>
             {(pending) => (
-                <div
+                <Dialog onClose={props.onCancel} labelledby="delete-confirm-title"
                     class="fixed inset-0 z-50 flex items-center justify-center px-4"
                     style={{ background: "rgba(0, 0, 0, 0.5)" }}
-                    onMouseDown={(event) => {
-                        if (event.target === event.currentTarget) props.onCancel();
-                    }}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="delete-confirm-title"
                 >
                     <div
                         class={`flex w-full max-w-[420px] flex-col gap-3
@@ -58,6 +53,7 @@ export function DeleteConfirmDialog(props: {
                             <button
                                 type="button"
                                 onClick={props.onCancel}
+                                data-autofocus
                                 class="rounded px-3 py-1.5 text-[12px] font-semibold transition-colors"
                                 style={{ background: "var(--db-surface2)", color: "var(--db-text2)" }}
                             >
@@ -66,7 +62,6 @@ export function DeleteConfirmDialog(props: {
                             <button
                                 type="button"
                                 onClick={props.onConfirm}
-                                ref={(element) => element.focus()}
                                 class="rounded px-3 py-1.5 text-[12px] font-semibold text-white transition-colors"
                                 style={{ background: "#dc2626" }}
                             >
@@ -74,7 +69,7 @@ export function DeleteConfirmDialog(props: {
                             </button>
                         </div>
                     </div>
-                </div>
+                </Dialog>
             )}
         </Show>
     );

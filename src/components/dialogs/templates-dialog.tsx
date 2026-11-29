@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, For, onSettled, Show } from "so
 import { SmallPlusIcon, TemplateIcon, TrashIcon } from "~/components/ui/icons";
 import { DEFAULT_TEMPLATE_CATEGORY, TEMPLATE_CATEGORIES } from "~/lib/constants/notes";
 import type { NoteItem } from "~/lib/types/notes";
+import { Dialog } from "./dialog";
 import { templatePreview } from "~/lib/utils/templates";
 import type { Template } from "~/models/templates.server";
 
@@ -159,15 +160,9 @@ export function TemplatesDialog(props: {
     const manage = () => props.mode === "manage";
 
     return (
-        <div
+        <Dialog onClose={props.onClose} labelledby="templates-dialog-title"
             class="fixed inset-0 z-50 flex items-center justify-center px-3 py-6"
             style={{ background: "rgba(0, 0, 0, 0.5)" }}
-            onMouseDown={(event) => {
-                if (event.target === event.currentTarget) props.onClose();
-            }}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="templates-dialog-title"
         >
             <div
                 class="flex max-h-full w-full flex-col overflow-hidden rounded-lg border shadow-2xl"
@@ -465,6 +460,6 @@ export function TemplatesDialog(props: {
                     </Show>
                 </div>
             </div>
-        </div>
+        </Dialog>
     );
 }

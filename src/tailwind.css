@@ -426,6 +426,32 @@ body {
     .notes-split-preview, .notes-split-divider { display: none; }
 }
 
+.notes-content[data-view="edit"] .notes-split-editor { width: 100%; }
+.notes-content[data-view="edit"] .notes-split-preview,
+.notes-content:not([data-view="split"]) .notes-split-divider,
+.notes-content[data-view="preview"] .notes-split-editor { display: none; }
+.notes-content[data-view="preview"] .notes-split-preview { display: block; }
+
+.notes-dialog {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    color: var(--db-text);
+    overscroll-behavior: contain;
+}
+.notes-dialog:not([open]) { display: none; }
+.notes-dialog::backdrop { background: transparent; }
+.notes-dialog :focus-visible {
+    outline: 2px solid var(--db-accent);
+    outline-offset: 2px;
+}
+.notes-dialog > * { max-height: 100%; overflow-y: auto; }
+
 /* Compact: one view at a time (Notebooks -> Notes -> Editor). */
 @media (max-width: 1023px) {
     .notes-frame {

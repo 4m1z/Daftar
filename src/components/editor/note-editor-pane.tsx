@@ -29,11 +29,11 @@ export function NoteLayout(props: ParentProps<{ workspace: NotesWorkspace; layou
         }, 0);
     };
 
-    // Identity for the reveal animation: notebook + note + mode. Content,
+    // Identity for the reveal animation: notebook + note. Content,
     // title, and timestamps are intentionally excluded so typing never
     // replays navigation motion.
     const transitionKey = () =>
-        ws.selectedNote() ? `${ws.selectedProject()}:${ws.selectedNote()}:${ws.splitMode()}` : "empty";
+        ws.selectedNote() ? `${ws.selectedProject()}:${ws.selectedNote()}` : "empty";
 
     return (
         <div
@@ -280,7 +280,7 @@ export function NoteViewMode(props: { workspace: NotesWorkspace; layout: DeviceL
 export function NoteSplitMode(props: { workspace: NotesWorkspace; layout: DeviceLayout }) {
     const ws = props.workspace;
     return (
-        <>
+        <div class="notes-content flex min-h-0 min-w-0 flex-1" data-view={ws.splitMode()}>
             <div
                 class="notes-editor notes-split-editor h-full min-h-0 min-w-0 shrink-0 overflow-hidden"
                 style={{ "--split-pct": `${ws.splitPct()}%`, "border-color": "var(--db-border)" }}
@@ -317,6 +317,6 @@ export function NoteSplitMode(props: { workspace: NotesWorkspace; layout: Device
                     mobile={props.layout === "mobile"}
                 />
             </div>
-        </>
+        </div>
     );
 }

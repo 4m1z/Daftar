@@ -253,10 +253,11 @@ function setup(props: NoteEditorProps, ui: {
             rememberPosition();
             window.removeEventListener("pagehide", rememberPosition);
             if (key && sessions) {
+                const focused = editor.hasFocus || sessions.get(key)?.focused === true;
                 sessions.delete(key);
                 sessions.set(key, {
                     json: editor.state.toJSON({ history: historyField }),
-                    scrollTop: editor.scrollDOM.scrollTop, focused: editor.hasFocus,
+                    scrollTop: editor.scrollDOM.scrollTop, focused,
                 });
                 if (sessions.size > 20) sessions.delete(sessions.keys().next().value!);
             }

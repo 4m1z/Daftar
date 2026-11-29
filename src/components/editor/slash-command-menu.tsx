@@ -69,7 +69,7 @@ export function SlashCommandMenu(props: SlashCommandMenuProps) {
                         </span>
                     </div>
 
-                    <div class="max-h-[320px] overflow-y-auto p-1">
+                    <div class="max-h-[min(320px,calc(100dvh-64px))] overflow-y-auto overscroll-contain p-1">
                         <Show
                             when={filteredCommands().length > 0}
                             fallback={
@@ -117,7 +117,6 @@ export function SlashCommandMenu(props: SlashCommandMenuProps) {
                                                     color: selected() ? "var(--db-text)" : "inherit",
                                                     "outline-color": "var(--db-accent)",
                                                     "outline-offset": "1px",
-                                                    outline: "none",
                                                     border: "none",
                                                     cursor: "pointer",
                                                 }}
