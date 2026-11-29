@@ -16,6 +16,7 @@ vi.mock("@solidjs/router", () => ({
 import { notesNotebookPath, notesNotePath, useNotesRoute } from "./use-notes-route";
 
 beforeEach(() => {
+    localStorage.clear();
     router.navigate.mockReset();
     router.setSearchParams.mockReset();
     router.location.pathname = "/";
@@ -23,6 +24,16 @@ beforeEach(() => {
 });
 
 describe("notes routes", () => {
+    it("remembers a chosen view without overriding an explicit deep link", () => {
+        router.location.pathname = "/notes/p1/note/n1/both";
+        const route = useNotesRoute();
+        route.setSplitMode("edit");
+        route.selectNote("p1", "n2");
+        expect(router.navigate).toHaveBeenLastCalledWith("/notes/p1/note/n2/edit-mode", { replace: false });
+        expect(localStorage.getItem("notes-view-mode")).toBe("edit-mode");
+        route.selectNote("p1", "n2", "both");
+        expect(router.navigate).toHaveBeenLastCalledWith("/notes/p1/note/n2/both", { replace: false });
+    });
     it("builds notebook URLs with encoded IDs", () => {
         expect(notesNotebookPath("work notes")).toBe("/notes/work%20notes");
     });

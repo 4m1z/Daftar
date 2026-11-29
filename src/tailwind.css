@@ -412,8 +412,18 @@ body {
     }
 }
 .notes-pane-editor {
+    container-type: inline-size;
+    container-name: note;
     flex: 1;
     min-width: 0;
+}
+
+.notes-split-editor {
+    width: clamp(240px, var(--split-pct), calc(100% - 240px));
+}
+@container note (max-width: 599px) {
+    .notes-split-editor { width: 100%; }
+    .notes-split-preview, .notes-split-divider { display: none; }
 }
 
 /* Compact: one view at a time (Notebooks -> Notes -> Editor). */

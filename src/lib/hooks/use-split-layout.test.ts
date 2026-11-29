@@ -8,6 +8,7 @@ let cleanup: (() => void) | undefined;
 afterEach(() => {
     cleanup?.();
     cleanup = undefined;
+    localStorage.clear();
     document.documentElement.removeAttribute("data-notes-focus");
 });
 
@@ -18,6 +19,15 @@ function setup() {
 }
 
 describe("useSplitLayout", () => {
+    it("restores and persists a valid split preference", async () => {
+        localStorage.setItem("notes-split-pct", "65");
+        const layout = setup();
+        await flushEffects();
+        expect(layout.splitPct()).toBe(65);
+        layout.nudgeSplit(5);
+        await flushEffects();
+        expect(localStorage.getItem("notes-split-pct")).toBe("70");
+    });
     it("starts in edit mode at a 50% split", () => {
         const layout = setup();
         expect(layout.splitMode()).toBe("edit");

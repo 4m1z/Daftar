@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal } from "solid-js";
+import { createEffect, createSignal, onSettled } from "solid-js";
 
 import type { SplitMode } from "~/lib/types/notes";
 
@@ -17,6 +17,18 @@ export function useSplitLayout() {
     const [splitPct, setSplitPct] = createSignal(50);
     const [splitMode, setSplitMode] = createSignal<SplitMode>("edit");
     const [focusMode, setFocusMode] = createSignal(false);
+    let loaded = false;
+    onSettled(() => {
+        try {
+            const saved = Number(window.localStorage.getItem("notes-split-pct"));
+            if (Number.isFinite(saved) && saved >= MIN_SPLIT_PCT && saved <= MAX_SPLIT_PCT) setSplitPct(saved);
+        } catch { /* Optional preference. */ }
+        loaded = true;
+    });
+    createEffect(splitPct, (value) => {
+        if (!loaded) return;
+        try { window.localStorage.setItem("notes-split-pct", String(value)); } catch { /* Optional preference. */ }
+    });
 
     let editorColRef: HTMLDivElement | undefined;
     let dragStartX = 0;

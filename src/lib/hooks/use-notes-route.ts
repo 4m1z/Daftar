@@ -65,7 +65,14 @@ export function useNotesRoute() {
     const showRoot = (replace = false) => navigate(notesRootPath(searchParams.search), { replace });
     const pickProject = (projectId: string, replace = false) =>
         navigate(notesNotebookPath(projectId, searchParams.search), { replace });
-    const selectNote = (projectId: string, noteId: string, mode: NotesViewMode = "both", replace = false) =>
+    const preferredMode = (): NotesViewMode => {
+        try {
+            const saved = window.localStorage.getItem("notes-view-mode");
+            if (VIEW_MODES.has(saved as NotesViewMode)) return saved as NotesViewMode;
+        } catch { /* Storage can be unavailable in private browsing. */ }
+        return "both";
+    };
+    const selectNote = (projectId: string, noteId: string, mode: NotesViewMode = preferredMode(), replace = false) =>
         navigate(notesNotePath(projectId, noteId, mode, searchParams.search), { replace });
     const pickNote = (noteId: string) => {
         const projectId = selectedProject();
@@ -76,6 +83,7 @@ export function useNotesRoute() {
         selectNote(projectId, noteId);
     };
     const setSplitMode = (mode: SplitMode) => {
+        try { window.localStorage.setItem("notes-view-mode", toViewMode(mode)); } catch { /* Optional preference. */ }
         const projectId = selectedProject();
         const noteId = selectedNote();
         if (projectId && noteId) selectNote(projectId, noteId, toViewMode(mode));

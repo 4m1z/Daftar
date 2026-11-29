@@ -338,9 +338,7 @@ export function NoteSplitMode(props: { workspace: NotesWorkspace; layout: Device
     return (
         <>
             <div
-                class={`notes-editor min-h-0 min-w-0 shrink-0 overflow-hidden ${
-                    props.layout === "mobile" ? "h-1/2 w-full border-b" : "h-full w-[var(--split-pct)]"
-                }`}
+                class="notes-editor notes-split-editor h-full min-h-0 min-w-0 shrink-0 overflow-hidden"
                 style={{ "--split-pct": `${ws.splitPct()}%`, "border-color": "var(--db-border)" }}
             >
                 <NoteEditorPanel
@@ -362,13 +360,13 @@ export function NoteSplitMode(props: { workspace: NotesWorkspace; layout: Device
                     }}
                     aria-label="Resize editor and preview panes"
                     title="Drag to resize"
-                    class={`relative z-10 w-px shrink-0 cursor-col-resize
+                    class={`notes-split-divider relative z-10 w-px shrink-0 cursor-col-resize
                         bg-[var(--db-border)] transition-colors
                         before:absolute before:-inset-x-2 before:inset-y-0
                         hover:bg-[var(--db-accent)]`}
                 />
             </Show>
-            <div class="min-h-0 min-w-0 flex-1 overflow-auto">
+            <div class="notes-split-preview min-h-0 min-w-0 flex-1 overflow-auto">
                 <NotePreviewPanel
                     note={ws.activeNote}
                     onChange={(content) => ws.patchNote({ content })}
