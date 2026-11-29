@@ -48,9 +48,7 @@ function setup(props: NotePreviewPanelProps) {
 
 export function NotePreviewPanel(props: NotePreviewPanelProps) {
     const { source, interactive } = setup(props);
-    const panelClass = () => props.mobile
-        ? "notes-preview min-h-full px-5 py-5 sm:px-8 sm:py-6"
-        : "notes-preview min-h-full px-5 py-6 md:px-8 md:py-8";
+    const panelClass = () => "notes-preview min-h-full p-4";
 
     return (
         <Show
