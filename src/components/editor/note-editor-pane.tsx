@@ -9,6 +9,7 @@ import {
 } from "~/components/ui/icons";
 import { NoteOptions } from "./note-options";
 import { SaveIndicator } from "./save-indicator";
+import { NoteSaveIssues } from "./note-save-issues";
 import { NoteEditorPanel, NotePreviewPanel } from "~/components/editor/note-content-panels";
 import type { NotesWorkspace } from "~/lib/hooks/use-notes-workspace";
 import type { DeviceLayout } from "~/lib/utils/device";
@@ -106,45 +107,7 @@ export function NoteLayout(props: ParentProps<{ workspace: NotesWorkspace; layou
                     </div>
                 </div>
 
-                <Show when={ws.creationFailed()}>
-                    <p role="alert" class="db-text shrink-0 px-3 py-2 text-xs">
-                        Couldn’t create this note. Your draft is still here.{" "}
-                        <button type="button" class="underline" onClick={ws.retryCreation}>Retry creation</button>
-                    </p>
-                </Show>
-                <Show when={ws.noteIssue()} keyed>
-                    {(issue) => (
-                        <div
-                            class="shrink-0 border-b px-3 py-2 text-xs"
-                            style={{ background: "var(--db-surface)", color: "var(--db-text)", "border-color": "var(--db-border)" }}
-                            role="alert"
-                        >
-                            {issue.kind === "conflict" ? (
-                                <>
-                                    <p>This note changed elsewhere. Your draft is still in the editor.</p>
-                                    <details class="my-1">
-                                        <summary class="cursor-pointer">View saved version</summary>
-                                        <p class="mt-1 font-semibold">{issue.current.title || "Untitled"}</p>
-                                        <pre class="max-h-32 overflow-auto whitespace-pre-wrap">{issue.current.content}</pre>
-                                    </details>
-                                    <p>Keep both appends your draft, including its title, to the saved version.</p>
-                                    <button type="button" class="mr-4 py-1 font-semibold underline" onClick={ws.keepBothVersions}>
-                                        Keep both versions
-                                    </button>
-                                    <button type="button" class="py-1 underline" onClick={ws.useSavedVersion}>
-                                        Discard my draft and use saved version
-                                    </button>
-                                </>
-                            ) : (
-                                <>
-                                    Couldn’t save this note. Your draft is still in the editor.{" "}
-                                    <button type="button" class="mr-4 font-semibold underline" onClick={ws.retryNoteSave}>Retry save</button>
-                                    <button type="button" class="underline" onClick={ws.useSavedVersion}>Discard my unsaved draft</button>
-                                </>
-                            )}
-                        </div>
-                    )}
-                </Show>
+                <NoteSaveIssues workspace={ws} />
 
                 <div
                     class={`flex min-h-0 flex-1 overflow-hidden ${props.layout === "mobile" ? "flex-col" : "flex-row"}`}
@@ -245,34 +208,6 @@ export function EmptyNotePane(props: { workspace: NotesWorkspace }) {
                     </p>
                 </Show>
             </Show>
-        </div>
-    );
-}
-
-export function NoteEditMode(props: { workspace: NotesWorkspace }) {
-    const ws = props.workspace;
-    return (
-        <div class="notes-editor min-h-0 min-w-0 flex-1 overflow-hidden">
-            <NoteEditorPanel
-                note={ws.activeNote}
-                onChange={(value) => ws.patchNote({ content: value })}
-                theme={ws.theme}
-                vimMode={ws.vimMode}
-                takeFocus={ws.takeEditorFocus}
-            />
-        </div>
-    );
-}
-
-export function NoteViewMode(props: { workspace: NotesWorkspace; layout: DeviceLayout }) {
-    const ws = props.workspace;
-    return (
-        <div class="min-h-0 min-w-0 w-full flex-1 overflow-auto">
-            <NotePreviewPanel
-                note={ws.activeNote}
-                onChange={(content) => ws.patchNote({ content })}
-                mobile={props.layout === "mobile"}
-            />
         </div>
     );
 }
