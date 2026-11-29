@@ -6,6 +6,7 @@ import {
     EyeIcon,
     NoteIcon,
     SmallPlusIcon,
+    SplitViewIcon,
 } from "~/components/ui/icons";
 import { NoteOptions } from "./note-options";
 import { SaveIndicator } from "./save-indicator";
@@ -97,12 +98,23 @@ export function NoteLayout(props: ParentProps<{ workspace: NotesWorkspace; layou
                         <SaveIndicator status={ws.saveStatus()} />
                         <button type="button" onClick={ws.addNote} aria-label="New note" title="New note"
                             class="db-text2 flex h-8 w-8 items-center justify-center rounded hover:bg-[var(--db-surface)]"><SmallPlusIcon /></button>
-                        <button type="button" onClick={() => ws.setSplitMode(ws.splitMode() === "preview" ? "edit" : "preview")}
-                            aria-label={ws.splitMode() === "preview" ? "Write" : "Preview"}
-                            title={ws.splitMode() === "preview" ? "Write" : "Preview"}
-                            class="db-text2 flex h-8 w-8 items-center justify-center rounded hover:bg-[var(--db-surface)]">
-                            {ws.splitMode() === "preview" ? <EditIcon /> : <EyeIcon />}
-                        </button>
+                        <div role="group" aria-label="Editor layout" class="flex items-center gap-0.5">
+                            <button type="button" onClick={() => ws.setSplitMode("edit")}
+                                aria-label="Write" title="Write" aria-pressed={ws.splitMode() === "edit" ? "true" : "false"}
+                                class="db-text2 flex h-8 w-8 items-center justify-center rounded hover:bg-[var(--db-surface)] aria-pressed:bg-[var(--db-accent-soft)] aria-pressed:text-[var(--db-accent)]">
+                                <EditIcon />
+                            </button>
+                            <button type="button" onClick={() => ws.setSplitMode("split")}
+                                aria-label="Split" title="Split: write and preview" aria-pressed={ws.splitMode() === "split" ? "true" : "false"}
+                                class="db-text2 flex h-8 w-8 items-center justify-center rounded hover:bg-[var(--db-surface)] aria-pressed:bg-[var(--db-accent-soft)] aria-pressed:text-[var(--db-accent)]">
+                                <SplitViewIcon />
+                            </button>
+                            <button type="button" onClick={() => ws.setSplitMode("preview")}
+                                aria-label="Preview" title="Preview" aria-pressed={ws.splitMode() === "preview" ? "true" : "false"}
+                                class="db-text2 flex h-8 w-8 items-center justify-center rounded hover:bg-[var(--db-surface)] aria-pressed:bg-[var(--db-accent-soft)] aria-pressed:text-[var(--db-accent)]">
+                                <EyeIcon />
+                            </button>
+                        </div>
                         <NoteOptions workspace={ws} />
                     </div>
                 </div>
