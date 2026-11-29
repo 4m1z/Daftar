@@ -113,16 +113,21 @@ describe("useNotesStore creation", () => {
         dispose();
     });
 
-    it("creates a note without changing the current selection", async () => {
-        const { store, route, dispose } = setup();
+    it("opens a new note in Write and requests body focus once", async () => {
+        const { store, route, setSelectedNote, dispose } = setup();
         await flushEffects();
 
         store.addNote();
         await flushEffects();
 
         expect(store.activeProject()?.notes).toHaveLength(2);
-        expect(route.selectNote).not.toHaveBeenCalled();
-        expect(store.selectedNote()).toBe("n1");
+        const created = store.activeProject()!.notes[0];
+        expect(route.selectNote).toHaveBeenCalledWith("p1", created.id, "edit-mode");
+        expect(store.takeEditorFocus()).toBe(false);
+        setSelectedNote(created.id);
+        await flushEffects();
+        expect(store.takeEditorFocus()).toBe(true);
+        expect(store.takeEditorFocus()).toBe(false);
         expect(mocks.runAction).toHaveBeenCalledOnce();
         expect((mocks.runAction.mock.calls[0][0] as FormData).get("intent")).toBe("createNote");
         dispose();
@@ -136,7 +141,7 @@ describe("useNotesStore creation", () => {
         await flushEffects();
 
         expect(store.activeProject()?.notes[0]).toMatchObject({ title: "Daily", content: expect.stringMatching(/^# \d{4}-\d{2}-\d{2}$/) });
-        await vi.waitFor(() => expect(route.pickNote).toHaveBeenCalledWith(id));
+        await vi.waitFor(() => expect(route.selectNote).toHaveBeenCalledWith("p1", id, "edit-mode"));
         const form = mocks.runAction.mock.calls[0][0] as FormData;
         expect(form.get("title")).toBe("Daily");
         expect(form.get("content")).toBe(store.activeProject()?.notes[0].content);
@@ -152,10 +157,10 @@ describe("useNotesStore creation", () => {
         const id = store.addNoteFromTemplate({ name: "Meeting", content: "Agenda" });
         await flushEffects();
         expect(store.activeProject()?.notes[0].id).toBe(id);
-        expect(route.pickNote).not.toHaveBeenCalled();
+        expect(route.selectNote).not.toHaveBeenCalled();
 
         resolveCreate({ ok: true });
-        await vi.waitFor(() => expect(route.pickNote).toHaveBeenCalledWith(id));
+        await vi.waitFor(() => expect(route.selectNote).toHaveBeenCalledWith("p1", id, "edit-mode"));
         dispose();
     });
 
@@ -170,7 +175,7 @@ describe("useNotesStore creation", () => {
         resolveCreate({ ok: true });
         await vi.waitFor(() => expect(store.isSaving()).toBe(false));
         await flushEffects();
-        expect(route.pickNote).not.toHaveBeenCalled();
+        expect(route.selectNote).not.toHaveBeenCalled();
         dispose();
     });
 
@@ -189,7 +194,7 @@ describe("useNotesStore creation", () => {
         resolveCreate({ ok: true });
         await vi.waitFor(() => expect(store.isSaving()).toBe(false));
         await flushEffects();
-        expect(route.pickNote).not.toHaveBeenCalled();
+        expect(route.selectNote).not.toHaveBeenCalled();
         dispose();
     });
 });

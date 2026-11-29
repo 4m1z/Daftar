@@ -12,6 +12,7 @@ export function NoteEditorPanel(props: {
     onChange: (value: string) => void;
     theme: Accessor<Theme>;
     vimMode: Accessor<boolean>;
+    takeFocus?: () => boolean;
 }) {
     return (
         <Show when={props.note()?.id} keyed>
@@ -21,6 +22,7 @@ export function NoteEditorPanel(props: {
                     onChange={props.onChange}
                     theme={props.theme()}
                     vimMode={props.vimMode()}
+                    takeFocus={props.takeFocus}
                 />
             )}
         </Show>

@@ -23,6 +23,12 @@ export function useNotesStore(route: NotesRoute) {
     const [archiveError, setArchiveError] = createSignal<string | null>(null);
     const selectedProject = route.selectedProject;
     const selectedNote = route.selectedNote;
+    let captureNoteId: string | undefined;
+    const takeEditorFocus = () => {
+        if (!captureNoteId || captureNoteId !== selectedNote()) return false;
+        captureNoteId = undefined;
+        return true;
+    };
 
     const activeProject = createMemo(() => projects().find((project) => project.id === selectedProject()) ?? null);
     const opened = createMemo<NoteItem | null>(() => {
@@ -188,6 +194,8 @@ export function useNotesStore(route: NotesRoute) {
             current.map((item) => (item.id === selectedProject() ? { ...item, notes: [note, ...item.notes] } : item)),
         );
         void create(noteId, { intent: "createNote", projectId: selectedProject(), noteId });
+        captureNoteId = noteId;
+        route.selectNote(project.id, noteId, "edit-mode");
     };
 
     const addNoteFromTemplate = (template: { name: string; content: string }) => {
@@ -212,7 +220,10 @@ export function useNotesStore(route: NotesRoute) {
                 if (
                     saved?.ok && selectedProject() === project.id && selectedNote() === previousNoteId
                     && activeProject()?.notes.some((note) => note.id === noteId)
-                ) route.pickNote(noteId);
+                ) {
+                    captureNoteId = noteId;
+                    route.selectNote(project.id, noteId, "edit-mode");
+                }
             });
         return noteId;
     };
@@ -264,6 +275,7 @@ export function useNotesStore(route: NotesRoute) {
         archiveError,
         clearArchiveError: () => setArchiveError(null),
         addNote,
+        takeEditorFocus,
         addNoteFromTemplate,
         deleteNote,
         patchNote,

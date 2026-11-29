@@ -167,6 +167,7 @@ export function useNotesWorkspace() {
         addProject,
         renameProject: store.renameProject,
         addNote: store.addNote,
+        takeEditorFocus: store.takeEditorFocus,
         addNoteFromTemplate: store.addNoteFromTemplate,
         patchNote: store.patchNote,
         templates: templates.templates,

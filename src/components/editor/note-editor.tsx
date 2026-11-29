@@ -160,6 +160,7 @@ type NoteEditorProps = {
     placeholder?: string;
     theme: Theme;
     vimMode: boolean;
+    takeFocus?: () => boolean;
 };
 
 function setup(props: NoteEditorProps, ui: {
@@ -204,6 +205,7 @@ function setup(props: NoteEditorProps, ui: {
             ],
         });
         view = new EditorView({ state, parent: container });
+        if (props.takeFocus?.()) view.focus();
         const editor = view;
         const handleViewportChange = () => {
             if (ui.slashMenuOpen()) ui.updateSlashPosition(editor);

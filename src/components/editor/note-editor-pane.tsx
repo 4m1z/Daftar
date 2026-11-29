@@ -314,6 +314,7 @@ export function NoteEditMode(props: { workspace: NotesWorkspace }) {
                 onChange={(value) => ws.patchNote({ content: value })}
                 theme={ws.theme}
                 vimMode={ws.vimMode}
+                takeFocus={ws.takeEditorFocus}
             />
         </div>
     );
@@ -347,6 +348,7 @@ export function NoteSplitMode(props: { workspace: NotesWorkspace; layout: Device
                     onChange={(value) => ws.patchNote({ content: value })}
                     theme={ws.theme}
                     vimMode={ws.vimMode}
+                    takeFocus={ws.takeEditorFocus}
                 />
             </div>
             <Show when={props.layout === "desktop"}>
