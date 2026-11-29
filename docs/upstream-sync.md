@@ -1,5 +1,64 @@
 # Upstream notes sync
 
+## 2026-11-29 — reviewed through `ce762a1`
+
+Reviewed `d62967f..ce762a1` oldest first, using committed upstream diffs.
+Daftar started at `25bca31`; the user chose execution in the current checkout on main.
+Existing untracked `.opencode/` and `docs/superpowers/` and upstream local edits were preserved.
+The local, gitignored `AGENTS.md` checkpoint is now `ce762a1`.
+
+| Upstream | Daftar / decision |
+| --- | --- |
+| `c699b9b` | `06f46d1` — captures open Write with one-shot body focus. |
+| `64fbc34` | `62b971a` — persisted view/split preferences and responsive split fallback. |
+| `460e771` | `a11ab0c` — consistent editor/preview spacing. Blog-shell offsets absent locally. |
+| `2da164c` | `7d361ac` — compact toolbar and secondary options/drawing insertion. |
+| `5916b74` | `e7f9e37` — Mod-K recent-note switcher and document find, including Vim. Daily destination excluded. |
+| `1038a1c` | `dabf970` — truthful save state and idempotent creation retries; `aaa2d61` fixes retry/navigation race found in review. |
+| `a382dd0` | Skipped: daily writing/AI tools and their production fixtures. |
+| `734025f` | `fa5a511` — last-note resume and editor sessions. Daily/backlog callers excluded. |
+| `a0c9470` | `585ca03` — native modal focus, stable views, slash-menu bounds. Sidebar visibility already correct; daily drawer excluded. |
+| `cca4dec` | Skipped: retain existing action paths/endpoint IDs; public/auth/calendar moves excluded. |
+| `0aea1d9` | Skipped: agent transport/evidence parsing. |
+| `c6006e3` | `b79b8eb` — extract save controls and remove unused modes; shared hook/context paths retained. |
+| `e9d1548` | `9088481` — focused dialog control owns deletion confirmation. |
+| `446e51f` | `8e3213f` — notebook destinations and matching body excerpts. |
+| `ebe0092` | Skipped: Daftar has no restrictive sideEffects list or relocated endpoint aliases; daily registration excluded. |
+| `ce762a1` | `2a58e8d` — restore visible Write/Split/Preview controls. |
+
+### Adaptation decisions
+
+- Preserved static routes, plain single-user model functions, stable router-root workspace ownership,
+  props-based templates, title/seed/database ignores, and template creation/navigation/deletion guards.
+- Retained documented shared hook/context/action paths instead of upstream colocation. This avoids
+  changing production endpoint IDs; future syncs must map upstream's new paths to the retained local paths.
+- Kept Unicode case folding and full-body relevance ranking in server search. Exact body substrings get
+  bounded surrounding excerpts; fuzzy non-substring matches retain the first-line fallback.
+- No schema changes, migrations, dependencies, auth, daily, agents, or public/blog features were introduced.
+
+### Verification
+
+- Test and typecheck passed before each adapted-change commit.
+- Final: **23 test files / 167 tests**, typecheck, production build, and `git diff --check` passed.
+- Reproduced regressions before implementing capture navigation, view/split persistence, recent search,
+  save status/creation retry, route resume, deletion keyboard ownership, notebook destinations/excerpts,
+  and the review finding. Session-position test was added alongside its new module.
+- Fresh read-only review found one important async race: creation retry used the current selection after
+  awaiting the server. `aaa2d61` passes the captured ID; its delayed-response/navigation regression failed
+  before the fix and passed afterward with the full suite.
+- Production Chromium against disposable SQLite, loopback-only server:
+  capture body focus and persistence; editor identity through Write/Split/Preview and undo;
+  Mod-F document search and Mod-K recent/notebook search; modal reverse-Tab wrap/default Cancel+Enter;
+  root resume/reload; 375px and landscape layouts without horizontal overflow; offline creation/save
+  recovery; template focus/Escape; three themes; drawing insertion from options; private no-store HTTP.
+- Browser harness adjustments: disambiguated duplicate New note controls, hovered the note before its
+  delete action, selected normal editor mode for text entry, and allowed search query strings in URLs.
+- Diagnostics: large build chunks, SSR lazy-module preload warning, and Excalidraw font-worker fallback,
+  consistent with the prior sync's recorded diagnostics. Offline tests intentionally caused request errors.
+
+Firefox, WebKit, Docker/deployment, and full drawing save/reload were not exercised in this sync.
+No remaining sync blockers.
+
 ## 2026-11-24 — reviewed through `d62967f`
 
 Reviewed `ad37cf0..d62967f`, oldest first. The range contains one mixed commit.
