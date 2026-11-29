@@ -105,6 +105,22 @@ export function useNotesRoute() {
     };
 
     const replacePath = (path: string) => navigate(path, { replace: true });
+    const rememberNote = () => {
+        if (!selectedNote()) return;
+        try { localStorage.setItem("notes-last-note", location.pathname); } catch { /* Optional preference. */ }
+    };
+    const resumeLastNote = (projects: Project[]) => {
+        if (location.pathname !== "/" || searchParams.search) return;
+        try {
+            const path = localStorage.getItem("notes-last-note");
+            if (!path) return;
+            const saved = parseNotesPath(path);
+            const project = projects.find(item => item.id === decodePathSegment(saved.notebookId));
+            if (project?.notes.some(note => note.id === decodePathSegment(saved.noteId)) && VIEW_MODES.has(saved.mode as NotesViewMode)) {
+                replacePath(notesNotePath(project.id, decodePathSegment(saved.noteId), saved.mode as NotesViewMode));
+            }
+        } catch { /* A stale or unavailable preference must not block opening Notes. */ }
+    };
 
     return {
         selectedProject,
@@ -119,6 +135,9 @@ export function useNotesRoute() {
         setSplitMode,
         canonicalPath,
         replacePath,
+        currentPath: () => location.pathname,
+        rememberNote,
+        resumeLastNote,
     };
 }
 

@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyField, historyKeymap } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
@@ -7,7 +7,8 @@ import { Compartment, EditorSelection, EditorState, Prec, type Extension } from 
 import { drawSelection, EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { vim } from "@replit/codemirror-vim";
-import { createEffect, createSignal, Show, onSettled } from "solid-js";
+import { createEffect, createSignal, Show, onSettled, useContext } from "solid-js";
+import { EditorSessions, readEditorPosition } from "./editor-session";
 
 import { ExcalidrawEditorModal, type ExcalidrawScene } from "~/components/editor/excalidraw-editor-modal";
 import { getFilteredCommands, parseSlashQuery, type SlashCommand } from "~/components/editor/slash-commands";
@@ -161,6 +162,7 @@ type NoteEditorProps = {
     theme: Theme;
     vimMode: boolean;
     takeFocus?: () => boolean;
+    sessionKey?: string;
 };
 
 function setup(props: NoteEditorProps, ui: {
@@ -174,10 +176,11 @@ function setup(props: NoteEditorProps, ui: {
     let syncingValue = false;
     const themeCompartment = new Compartment();
     const vimCompartment = new Compartment();
+    const sessions = useContext(EditorSessions);
 
     onSettled(() => {
         if (!container) return;
-        const state = EditorState.create({
+        const config = {
             doc: props.initialValue,
             extensions: [
                 vimCompartment.of(props.vimMode ? vim() : []),
@@ -191,6 +194,12 @@ function setup(props: NoteEditorProps, ui: {
                 EditorView.lineWrapping,
                 EditorView.updateListener.of((update) => {
                     if (syncingValue) return;
+                    if (props.sessionKey && sessions && (update.docChanged || update.selectionSet)) {
+                        sessions.set(props.sessionKey, {
+                            json: update.state.toJSON({ history: historyField }),
+                            scrollTop: update.view.scrollDOM.scrollTop, focused: update.view.hasFocus,
+                        });
+                    }
                     if (update.docChanged) props.onChange(update.state.doc.toString());
                     if (!update.docChanged && !update.selectionSet) return;
                     if (ui.slashMenuOpen()) {
@@ -203,10 +212,30 @@ function setup(props: NoteEditorProps, ui: {
                     if (update.state.doc.sliceString(head - 1, head) === "/") ui.syncSlashMenu(update.state, false);
                 }),
             ],
-        });
+        };
+        const key = props.sessionKey;
+        const snapshot = key ? sessions?.get(key) : undefined;
+        const position = key ? readEditorPosition(key, props.initialValue.length) : null;
+        const state = snapshot?.json.doc === props.initialValue
+            ? EditorState.fromJSON(snapshot.json, config, { history: historyField })
+            : EditorState.create({ ...config, selection: position ? { anchor: position.head } : undefined });
         view = new EditorView({ state, parent: container });
-        if (props.takeFocus?.()) view.focus();
+        if (props.takeFocus?.() || snapshot?.focused) view.focus();
         const editor = view;
+        const restoredScroll = snapshot?.scrollTop ?? position?.scrollTop;
+        if (restoredScroll !== undefined) editor.requestMeasure({
+            read: () => restoredScroll,
+            write: (top) => { editor.scrollDOM.scrollTop = top; },
+        });
+        const rememberPosition = () => {
+            if (!key) return;
+            try {
+                sessionStorage.setItem(`notes-position:${key}`, JSON.stringify({
+                    head: editor.state.selection.main.head, scrollTop: editor.scrollDOM.scrollTop,
+                }));
+            } catch { /* Position restoration is optional. */ }
+        };
+        window.addEventListener("pagehide", rememberPosition);
         // Vim handles Ctrl-F before normal keymaps; document find is an app shortcut.
         const find = (event: KeyboardEvent) => {
             if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "f" || event.altKey || event.shiftKey) return;
@@ -221,6 +250,16 @@ function setup(props: NoteEditorProps, ui: {
         editor.scrollDOM.addEventListener("scroll", handleViewportChange, { passive: true });
         window.addEventListener("resize", handleViewportChange);
         return () => {
+            rememberPosition();
+            window.removeEventListener("pagehide", rememberPosition);
+            if (key && sessions) {
+                sessions.delete(key);
+                sessions.set(key, {
+                    json: editor.state.toJSON({ history: historyField }),
+                    scrollTop: editor.scrollDOM.scrollTop, focused: editor.hasFocus,
+                });
+                if (sessions.size > 20) sessions.delete(sessions.keys().next().value!);
+            }
             editor.dom.removeEventListener("keydown", find, true);
             editor.scrollDOM.removeEventListener("scroll", handleViewportChange);
             window.removeEventListener("resize", handleViewportChange);

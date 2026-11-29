@@ -18,6 +18,7 @@ export function NoteEditorPanel(props: {
         <Show when={props.note()?.id} keyed>
             {(_noteId) => (
                 <NoteEditor
+                    sessionKey={`note:${_noteId}`}
                     initialValue={props.note()?.content ?? ""}
                     onChange={props.onChange}
                     theme={props.theme()}

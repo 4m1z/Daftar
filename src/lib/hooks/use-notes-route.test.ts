@@ -24,6 +24,20 @@ beforeEach(() => {
 });
 
 describe("notes routes", () => {
+    it("resumes only an existing note from the root and preserves explicit routes", () => {
+        const projects = [{ id: "p1", name: "Book", color: "1", isArchived: false,
+            notes: [{ id: "n1", title: "Note", updatedAt: "" }] }];
+        localStorage.setItem("notes-last-note", "/notes/p1/note/n1/both");
+        useNotesRoute().resumeLastNote(projects);
+        expect(router.navigate).toHaveBeenCalledWith("/notes/p1/note/n1/both", { replace: true });
+        router.navigate.mockClear();
+        router.location.pathname = "/notes/p1";
+        useNotesRoute().resumeLastNote(projects);
+        expect(router.navigate).not.toHaveBeenCalled();
+        router.location.pathname = "/";
+        useNotesRoute().resumeLastNote([]);
+        expect(router.navigate).not.toHaveBeenCalled();
+    });
     it("remembers a chosen view without overriding an explicit deep link", () => {
         router.location.pathname = "/notes/p1/note/n1/both";
         const route = useNotesRoute();

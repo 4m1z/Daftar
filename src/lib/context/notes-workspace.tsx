@@ -3,6 +3,7 @@ import { createContext, createMemo, createSignal, onSettled, useContext, type Ac
 import { getDeviceLayout } from "~/lib/actions/device";
 import { useNotesWorkspace, type NotesWorkspace } from "~/lib/hooks/use-notes-workspace";
 import type { DeviceLayout } from "~/lib/utils/device";
+import { EditorSessions, type EditorSnapshot } from "~/components/editor/editor-session";
 
 type NotesWorkspaceContextValue = {
     workspace: NotesWorkspace;
@@ -37,7 +38,10 @@ function setup() {
 
 export function NotesWorkspaceProvider(props: ParentProps) {
     const { workspace, deviceLayout } = setup();
-    return <NotesWorkspaceContext value={{ workspace, deviceLayout }}>{props.children}</NotesWorkspaceContext>;
+    const editorSessions = new Map<string, EditorSnapshot>();
+    return <NotesWorkspaceContext value={{ workspace, deviceLayout }}>
+        <EditorSessions value={editorSessions}>{props.children}</EditorSessions>
+    </NotesWorkspaceContext>;
 }
 
 export function useNotesWorkspaceContext() {

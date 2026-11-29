@@ -17,6 +17,11 @@ export function useNotesWorkspace() {
 
     const route = useNotesRoute();
     const store = useNotesStore(route);
+    onSettled(() => {
+        const timer = window.setTimeout(() => route.resumeLastNote(store.projects()), 0);
+        return () => window.clearTimeout(timer);
+    });
+    createEffect(route.currentPath, () => route.rememberNote());
 
     createEffect(
         () => route.canonicalPath(store.projects()),
