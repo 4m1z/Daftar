@@ -1,37 +1,16 @@
-import { For, Loading, Show, type ParentProps } from "solid-js";
+import { Loading, Show, type ParentProps } from "solid-js";
 
 import {
     ChevronRightIcon,
-    CompressIcon,
     EditIcon,
-    ExpandIcon,
     EyeIcon,
     NoteIcon,
     SmallPlusIcon,
-    SplitViewIcon,
 } from "~/components/ui/icons";
-import { EditorModeToggle } from "~/components/editor/editor-mode-toggle";
+import { NoteOptions } from "./note-options";
 import { NoteEditorPanel, NotePreviewPanel } from "~/components/editor/note-content-panels";
 import type { NotesWorkspace } from "~/lib/hooks/use-notes-workspace";
-import type { SplitMode } from "~/lib/types/notes";
 import type { DeviceLayout } from "~/lib/utils/device";
-import { wordCount } from "~/lib/utils/notes";
-
-const SPLIT_MODES: SplitMode[] = ["edit", "split", "preview"];
-
-const SPLIT_MODE_LABEL: Record<SplitMode, string> = {
-    edit: "Edit only",
-    split: "Edit & preview",
-    preview: "Preview only",
-};
-
-function SplitModeIcon(props: { mode: SplitMode }) {
-    return (
-        <Show when={props.mode === "edit"} fallback={props.mode === "split" ? <SplitViewIcon /> : <EyeIcon />}>
-            <EditIcon />
-        </Show>
-    );
-}
 
 export function NoteLayout(props: ParentProps<{ workspace: NotesWorkspace; layout: DeviceLayout }>) {
     const ws = props.workspace;
@@ -80,7 +59,7 @@ export function NoteLayout(props: ParentProps<{ workspace: NotesWorkspace; layou
                 }
             >
                 <div
-                    class="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-2 py-1 sm:px-3"
+                    class="flex h-10 shrink-0 items-center justify-between gap-1 border-b px-2"
                     style={{ "border-color": "var(--db-border)" }}
                 >
                     <div class="flex min-w-0 flex-1 items-center gap-1">
@@ -111,60 +90,15 @@ export function NoteLayout(props: ParentProps<{ workspace: NotesWorkspace; layou
                         />
                     </div>
                     <div class="flex shrink-0 items-center gap-1">
-                        <Show when={props.layout === "desktop"}>
-                            <span
-                                class="mr-2 text-[12px] tabular-nums"
-                                style={{ color: "var(--db-text3)" }}
-                                aria-label={`${wordCount(ws.activeNote()?.content)} words`}
-                            >
-                                {wordCount(ws.activeNote()?.content)}w
-                            </span>
-                        </Show>
-                        <EditorModeToggle enabled={ws.vimMode()} onChange={ws.setVimMode} />
-                        <div role="group" aria-label="Editor layout" class="flex items-center gap-1">
-                            <For each={SPLIT_MODES}>
-                                {(mode) => (
-                                    <button
-                                        type="button"
-                                        onClick={() => ws.setSplitMode(mode)}
-                                        title={SPLIT_MODE_LABEL[mode]}
-                                        aria-label={SPLIT_MODE_LABEL[mode]}
-                                        aria-pressed={ws.splitMode() === mode ? "true" : "false"}
-                                        class="flex h-8 w-8 items-center justify-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
-                                        style={{
-                                            background:
-                                                ws.splitMode() === mode ? "var(--db-surface)" : "transparent",
-                                            color: ws.splitMode() === mode ? "var(--db-text)" : "var(--db-text3)",
-                                            "outline-color": "var(--db-accent)",
-                                        }}
-                                    >
-                                        <SplitModeIcon mode={mode} />
-                                    </button>
-                                )}
-                            </For>
-                        </div>
-                        <Show when={props.layout === "desktop"}>
-                            <span
-                                class="mx-1 inline-block h-4 w-px"
-                                style={{ background: "var(--db-border)" }}
-                                aria-hidden="true"
-                            />
-                            <button
-                                type="button"
-                                onClick={() => ws.setFocusMode((value) => !value)}
-                                title={ws.focusMode() ? "Exit focus mode" : "Focus mode (hide panels)"}
-                                aria-label={ws.focusMode() ? "Exit focus mode" : "Enter focus mode"}
-                                aria-pressed={ws.focusMode() ? "true" : "false"}
-                                class="flex h-8 w-8 items-center justify-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
-                                style={{
-                                    background: ws.focusMode() ? "var(--db-surface)" : "transparent",
-                                    color: ws.focusMode() ? "var(--db-text)" : "var(--db-text3)",
-                                    "outline-color": "var(--db-accent)",
-                                }}
-                            >
-                                {ws.focusMode() ? <CompressIcon /> : <ExpandIcon />}
-                            </button>
-                        </Show>
+                        <button type="button" onClick={ws.addNote} aria-label="New note" title="New note"
+                            class="db-text2 flex h-8 w-8 items-center justify-center rounded hover:bg-[var(--db-surface)]"><SmallPlusIcon /></button>
+                        <button type="button" onClick={() => ws.setSplitMode(ws.splitMode() === "preview" ? "edit" : "preview")}
+                            aria-label={ws.splitMode() === "preview" ? "Write" : "Preview"}
+                            title={ws.splitMode() === "preview" ? "Write" : "Preview"}
+                            class="db-text2 flex h-8 w-8 items-center justify-center rounded hover:bg-[var(--db-surface)]">
+                            {ws.splitMode() === "preview" ? <EditIcon /> : <EyeIcon />}
+                        </button>
+                        <NoteOptions workspace={ws} />
                     </div>
                 </div>
 

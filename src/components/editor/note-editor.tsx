@@ -402,6 +402,13 @@ export function NoteEditor(props: NoteEditorProps) {
         syncSlashMenu,
         updateSlashPosition,
     });
+    onSettled(() => {
+        const editor = getView();
+        if (!editor) return;
+        const insert = () => openDrawing(editor);
+        editor.dom.addEventListener("notes-insert-drawing", insert);
+        return () => editor.dom.removeEventListener("notes-insert-drawing", insert);
+    });
 
     return (
         <div class="relative h-full min-h-0 overflow-hidden" style={{ background: "var(--db-bg)" }}>
@@ -413,20 +420,6 @@ export function NoteEditor(props: NoteEditorProps) {
                         : "notes-editor h-full min-h-0 overflow-hidden"
                 }
             />
-            <button
-                type="button"
-                onClick={() => openDrawing()}
-                class={`absolute bottom-3 right-3 z-10 rounded border
-                    px-2.5 py-1.5 text-[11px] uppercase tracking-[0.18em]
-                    transition hover:brightness-110`}
-                style={{
-                    "border-color": "var(--db-border, rgba(255,255,255,0.12))",
-                    background: "var(--db-panel, rgba(24,24,27,0.9))",
-                    color: "var(--db-text3, inherit)",
-                }}
-            >
-                / draw
-            </button>
             <Show when={drawing()} keyed>
                 {(state) => (
                     <ExcalidrawEditorModal
