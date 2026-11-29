@@ -111,7 +111,7 @@ describe("useNotesSearch", () => {
         const { search } = setup();
         expect(search.searchOpen()).toBe(false);
         expect(search.searchQuery()).toBe("");
-        expect(search.searchResults()).toEqual([]);
+        expect(search.searchResults()[0]).toMatchObject({ noteId: "n3" });
     });
 
     it("produces results reactively as the query changes", async () => {
@@ -120,7 +120,7 @@ describe("useNotesSearch", () => {
         await flushEffects();
         const results = search.searchResults();
         expect(results).toHaveLength(1);
-        expect(results[0].noteId).toBe("n3");
+        expect(results[0]).toMatchObject({ noteId: "n3" });
     });
 
     it("openSearch preserves the URL query and resets the highlighted result", async () => {
@@ -181,18 +181,21 @@ describe("useNotesSearch", () => {
         expect(selectNote).toHaveBeenCalledWith("p1", "n2");
         expect(search.searchOpen()).toBe(false);
 
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", ctrlKey: true }));
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
         await flushEffects();
         expect(search.searchOpen()).toBe(true);
         expect(search.searchQuery()).toBe("");
-        expect(search.searchResults()).toEqual([]);
+        expect(search.searchResults()[0]).toMatchObject({ noteId: "n3" });
     });
 
-    it("opens on Ctrl+F and closes on Escape", async () => {
+    it("leaves Ctrl+F to the document and opens on Ctrl+K", async () => {
         const { search } = setup();
         await flushEffects();
 
         window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", ctrlKey: true }));
+        await flushEffects();
+        expect(search.searchOpen()).toBe(false);
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
         await flushEffects();
         expect(search.searchOpen()).toBe(true);
 

@@ -2,7 +2,7 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
-import { searchKeymap } from "@codemirror/search";
+import { openSearchPanel, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorSelection, EditorState, Prec, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
@@ -207,12 +207,21 @@ function setup(props: NoteEditorProps, ui: {
         view = new EditorView({ state, parent: container });
         if (props.takeFocus?.()) view.focus();
         const editor = view;
+        // Vim handles Ctrl-F before normal keymaps; document find is an app shortcut.
+        const find = (event: KeyboardEvent) => {
+            if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "f" || event.altKey || event.shiftKey) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            openSearchPanel(editor);
+        };
+        editor.dom.addEventListener("keydown", find, true);
         const handleViewportChange = () => {
             if (ui.slashMenuOpen()) ui.updateSlashPosition(editor);
         };
         editor.scrollDOM.addEventListener("scroll", handleViewportChange, { passive: true });
         window.addEventListener("resize", handleViewportChange);
         return () => {
+            editor.dom.removeEventListener("keydown", find, true);
             editor.scrollDOM.removeEventListener("scroll", handleViewportChange);
             window.removeEventListener("resize", handleViewportChange);
             editor.destroy();

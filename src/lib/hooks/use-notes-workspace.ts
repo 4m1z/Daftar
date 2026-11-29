@@ -58,6 +58,7 @@ export function useNotesWorkspace() {
     const search = useNotesSearch({
         projects: store.projects,
         selectNote: route.selectNote,
+        createNote: store.addNote,
         query: route.searchQuery,
         setQuery: route.setSearchQuery,
     });

@@ -2,19 +2,20 @@ import { createEffect, createMemo, createSignal, onSettled, type Accessor } from
 
 import { searchNotebookNotes } from "~/lib/actions/notes";
 import { MAX_SEARCH_RESULTS } from "~/lib/constants/notes";
-import type { Project, SearchResult } from "~/lib/types/notes";
-import { searchNotes } from "~/lib/utils/notes";
+import type { Project, SearchResult, WorkspaceSearchResult } from "~/lib/types/notes";
+import { searchNotes, noteSnippet } from "~/lib/utils/notes";
 
 type SearchDeps = {
     projects: Accessor<Project[]>;
     selectNote: (projectId: string, noteId: string) => void;
     query: Accessor<string>;
     setQuery: (query: string) => void;
+    createNote?: () => void;
 };
 
 /**
  * Command-palette style fuzzy search across every notebook and note. Owns the
- * dialog open/highlight state, the URL-backed query, the global Cmd/Ctrl+F shortcut, autofocus,
+ * dialog open/highlight state, the URL-backed query, the global Cmd/Ctrl+K shortcut, autofocus,
  * and result selection (which drives the store's selection setters).
  */
 export function useNotesSearch(deps: SearchDeps) {
@@ -43,9 +44,17 @@ export function useNotesSearch(deps: SearchDeps) {
     let searchInputRef: HTMLInputElement | undefined;
     const registerSearchInput = (element: HTMLInputElement) => (searchInputRef = element);
 
-    const searchResults = createMemo<SearchResult[]>(() => {
+    const searchResults = createMemo<WorkspaceSearchResult[]>(() => {
         const query = searchQuery().trim();
         const projects = deps.projects();
+        if (!query) {
+            const recent = projects.flatMap(project => project.notes.map(note => ({
+                projectId: project.id, projectName: project.name, projectColor: project.color,
+                noteId: note.id, noteTitle: note.title || "Untitled", snippet: note.content ? noteSnippet(note.content) : "",
+                score: -new Date(note.updatedAt).getTime(),
+            }))).sort((a, b) => a.score - b.score).slice(0, 10);
+            return [...recent, ...(deps.createNote ? [{ kind: "new" as const }] : [])];
+        }
         const local = searchNotes(projects, query);
         const byId = new Map(local.map((result) => [result.noteId, result]));
         const hits = remote();
@@ -79,16 +88,17 @@ export function useNotesSearch(deps: SearchDeps) {
         setSearchIndex((index) => Math.min(Math.max(index + delta, 0), Math.max(0, searchResults().length - 1)));
     };
 
-    const selectSearchResult = (result: SearchResult) => {
-        deps.selectNote(result.projectId, result.noteId);
+    const selectSearchResult = (result: WorkspaceSearchResult) => {
+        if ("kind" in result) deps.createNote?.();
+        else deps.selectNote(result.projectId, result.noteId);
         setSearchQuery("");
         setSearchOpen(false);
     };
 
-    // Global Cmd/Ctrl+F to open search, Esc to close it.
+    // Document find belongs to CodeMirror; the workspace switcher uses Mod-K.
     onSettled(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
-            const isFind = event.key === "f" || event.key === "F";
+            const isFind = event.key.toLowerCase() === "k";
             if ((event.ctrlKey || event.metaKey) && isFind && !event.shiftKey && !event.altKey) {
                 event.preventDefault();
                 event.stopPropagation();

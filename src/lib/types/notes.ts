@@ -36,4 +36,6 @@ export type SearchResult = {
     score: number;
 };
 
+export type WorkspaceSearchResult = SearchResult | { kind: "new" };
+
 export type SplitMode = "edit" | "preview" | "split";

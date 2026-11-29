@@ -54,7 +54,7 @@ export function NotebookSidebar(props: { workspace: NotesWorkspace }) {
                         <button
                             type="button"
                             onClick={() => ws.setSearchOpen(true)}
-                            title="Search notes (Ctrl/Cmd+F)"
+                            title="Search notes (Ctrl/Cmd+K)"
                             aria-label="Search notes"
                             class="notes-action flex h-8 w-8 items-center justify-center rounded transition-colors hover:bg-[var(--db-surface2)] focus-visible:outline-2 focus-visible:outline-offset-2"
                             style={{ color: "var(--db-text3)", "outline-color": "var(--db-accent)" }}

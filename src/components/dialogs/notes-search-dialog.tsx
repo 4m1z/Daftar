@@ -1,6 +1,6 @@
-import { For, Show, type Accessor } from "solid-js";
+import { createEffect, For, Show, type Accessor } from "solid-js";
 
-import type { SearchResult } from "~/lib/types/notes";
+import type { WorkspaceSearchResult } from "~/lib/types/notes";
 import { notebookColor } from "~/lib/utils/notes";
 
 /** Command-palette style fuzzy search across all notebooks and notes. */
@@ -10,13 +10,17 @@ export function NotesSearchDialog(props: {
     setQuery: (value: string) => void;
     index: Accessor<number>;
     setIndex: (value: number) => void;
-    results: Accessor<SearchResult[]>;
+    results: Accessor<WorkspaceSearchResult[]>;
     status?: Accessor<string>;
-    onSelect: (result: SearchResult) => void;
+    onSelect: (result: WorkspaceSearchResult) => void;
     onClose: () => void;
     moveIndex: (delta: number) => void;
     registerInput: (element: HTMLInputElement) => void;
 }) {
+    let results: HTMLDivElement | undefined;
+    createEffect(props.index, (index) => {
+        results?.querySelector<HTMLElement>(`[data-search-index="${index}"]`)?.scrollIntoView?.({ block: "nearest" });
+    });
     const handleKeyDown = (event: KeyboardEvent) => {
         if (event.key === "ArrowDown") {
             event.preventDefault();
@@ -73,19 +77,20 @@ export function NotesSearchDialog(props: {
                             }}
                             onKeyDown={handleKeyDown}
                             placeholder="Search notebooks and notes (e.g. 'webtech')"
-                            class="flex-1 bg-transparent text-[14px] outline-none"
+                            aria-label="Search notes"
+                            class="min-w-0 flex-1 bg-transparent text-[14px] outline-none"
                             style={{ color: "var(--db-text)", "caret-color": "var(--db-accent)" }}
                         />
                         <span class="hidden text-[10px] sm:inline" style={{ color: "var(--db-text3)" }}>
                             Esc to close
                         </span>
                     </div>
-                    <div class="max-h-[50vh] overflow-y-auto">
+                    <div ref={results} class="max-h-[50vh] overflow-y-auto">
                         <Show when={props.status?.()}>
                             {(message) => <p role="status" class="px-4 pt-2 text-xs" style={{ color: "var(--db-text3)" }}>{message()}</p>}
                         </Show>
                         <Show
-                            when={props.query().trim() !== ""}
+                            when={props.results().length > 0 || props.query().trim() !== ""}
                             fallback={
                                 <p class="px-4 py-8 text-center text-[12px]" style={{ color: "var(--db-text3)" }}>
                                     Type to search across all notebooks and notes.
@@ -107,6 +112,8 @@ export function NotesSearchDialog(props: {
                                         return (
                                             <button
                                                 type="button"
+                                                data-search-index={index()}
+                                                aria-current={active() ? "true" : undefined}
                                                 onMouseEnter={() => props.setIndex(index())}
                                                 onClick={() => props.onSelect(result)}
                                                 class={`flex w-full flex-col gap-0.5 border-b
@@ -116,6 +123,7 @@ export function NotesSearchDialog(props: {
                                                     "border-color": "var(--db-border)",
                                                 }}
                                             >
+                                                {"kind" in result ? <span>New note</span> : <>
                                                 <div
                                                     class="flex items-center gap-1.5 text-[11px]"
                                                     style={{ color: "var(--db-text3)" }}
@@ -141,6 +149,7 @@ export function NotesSearchDialog(props: {
                                                 >
                                                     {result.snippet}
                                                 </p>
+                                                </>}
                                             </button>
                                         );
                                     }}

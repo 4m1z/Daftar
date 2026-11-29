@@ -186,14 +186,14 @@ export function useNotesStore(route: NotesRoute) {
     };
 
     const addNote = () => {
-        const project = activeProject();
+        const project = activeProject() ?? projects().find(project => !project.isArchived);
         if (!project) return;
         const noteId = uid();
         const note: NoteItem = { id: noteId, title: "Untitled", content: "", updatedAt: new Date().toISOString() };
         setProjects((current) =>
-            current.map((item) => (item.id === selectedProject() ? { ...item, notes: [note, ...item.notes] } : item)),
+            current.map((item) => (item.id === project.id ? { ...item, notes: [note, ...item.notes] } : item)),
         );
-        void create(noteId, { intent: "createNote", projectId: selectedProject(), noteId });
+        void create(noteId, { intent: "createNote", projectId: project.id, noteId });
         captureNoteId = noteId;
         route.selectNote(project.id, noteId, "edit-mode");
     };

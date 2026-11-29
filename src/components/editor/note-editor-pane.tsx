@@ -63,6 +63,8 @@ export function NoteLayout(props: ParentProps<{ workspace: NotesWorkspace; layou
                     style={{ "border-color": "var(--db-border)" }}
                 >
                     <div class="flex min-w-0 flex-1 items-center gap-1">
+                        <button type="button" onClick={ws.openSearch} aria-label="Switch note" title="Switch note (Ctrl/Cmd+K)"
+                            class="db-text2 h-8 w-8 shrink-0 rounded hover:bg-[var(--db-surface)]">⌕</button>
                         <button
                             type="button"
                             onClick={handleBack}
