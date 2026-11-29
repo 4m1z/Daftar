@@ -36,8 +36,17 @@ export function relativeTime(iso: string): string {
     }
 }
 
-/** Extracts the first meaningful line of a note for list previews. */
-export function noteSnippet(content: string): string {
+/** List preview, or surrounding text for a body search match. */
+export function noteSnippet(content: string, query = ""): string {
+    if (query.trim()) {
+        const text = content.replace(/\s+/g, " ").trim();
+        const match = text.toLowerCase().indexOf(query.trim().toLowerCase());
+        if (match >= 0) {
+            const start = Math.max(0, match - 25);
+            const end = start + 80;
+            return (start ? "…" : "") + text.slice(start, end) + (end < text.length ? "…" : "");
+        }
+    }
     for (const rawLine of content.split("\n")) {
         const line = rawLine.replace(/^#+\s*/, "").trim();
         if (line) return line.slice(0, 80);
@@ -120,7 +129,7 @@ export function searchNotes(projects: Project[], rawQuery: string): SearchResult
                 projectName: project.name,
                 projectColor: project.color,
                 noteTitle: note.title || "Untitled",
-                snippet: note.content === undefined ? "" : noteSnippet(note.content),
+                snippet: note.content === undefined ? "" : noteSnippet(note.content, query),
                 score,
             });
         }

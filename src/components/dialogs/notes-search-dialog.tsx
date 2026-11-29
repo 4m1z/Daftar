@@ -118,7 +118,7 @@ export function NotesSearchDialog(props: {
                                                     "border-color": "var(--db-border)",
                                                 }}
                                             >
-                                                {"kind" in result ? <span>New note</span> : <>
+                                                {"kind" in result ? <span>{result.kind === "notebook" ? `Notebook: ${result.projectName}` : "New note"}</span> : <>
                                                 <div
                                                     class="flex items-center gap-1.5 text-[11px]"
                                                     style={{ color: "var(--db-text3)" }}

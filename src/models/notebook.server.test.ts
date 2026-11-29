@@ -62,6 +62,16 @@ it("matches Unicode case-insensitively in unopened bodies", async () => {
     expect((await notes.searchNotebookNotes("überblick")).map((note) => note.noteId)).toEqual(["note"]);
 });
 
+it("returns the matching passage deep inside an unopened body", async () => {
+    await db.note.update({ where: { id: "note" }, data: {
+        content: "Introduction. ".repeat(100) + "A needle in the middle. " + "Later text. ".repeat(100),
+    } });
+    const [match] = await notes.searchNotebookNotes("needle");
+    expect(match.snippet).toContain("needle in the middle");
+    expect(match.snippet.length).toBeLessThanOrEqual(82);
+    expect(match).not.toHaveProperty("content");
+});
+
 it("ranks full bodies before limiting results so an older exact match stays visible", async () => {
     await db.note.update({
         where: { id: "note" }, data: { content: "needle", updatedAt: new Date("2026-01-01") },

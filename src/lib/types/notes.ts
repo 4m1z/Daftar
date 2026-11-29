@@ -36,6 +36,7 @@ export type SearchResult = {
     score: number;
 };
 
-export type WorkspaceSearchResult = SearchResult | { kind: "new" };
+export type WorkspaceSearchResult = SearchResult | { kind: "new" }
+    | { kind: "notebook"; projectId: string; projectName: string };
 
 export type SplitMode = "edit" | "preview" | "split";

@@ -61,7 +61,7 @@ export async function searchNotebookNotes(term: string): Promise<SearchResult[]>
         if (score < 0) continue;
         results.push({
             projectId: note.notebook.id, projectName: note.notebook.name, projectColor: note.notebook.color,
-            noteId: note.id, noteTitle: note.title || "Untitled", snippet: noteSnippet(note.content), score,
+            noteId: note.id, noteTitle: note.title || "Untitled", snippet: noteSnippet(note.content, query), score,
         });
     }
     return results.sort((a, b) => a.score - b.score).slice(0, MAX_SEARCH_RESULTS);

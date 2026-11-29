@@ -41,13 +41,23 @@ function setup(initialQuery = "") {
     const [projects, setProjects] = createSignal<Project[]>(projectsFixture);
     const [query, setQuery] = createSignal(initialQuery);
     const selectNote = vi.fn();
+    const selectProject = vi.fn();
 
-    const { result, dispose } = renderReactive(() => useNotesSearch({ projects, selectNote, query, setQuery }));
+    const { result, dispose } = renderReactive(() => useNotesSearch({ projects, selectNote, selectProject, query, setQuery }));
     cleanup = dispose;
-    return { search: result, selectNote, setProjects };
+    return { search: result, selectNote, selectProject, setProjects };
 }
 
 describe("useNotesSearch", () => {
+    it("opens a matching notebook even when it has no notes", async () => {
+        const { search, selectProject, selectNote, setProjects } = setup("empty");
+        setProjects([{ id: "empty-book", name: "Empty notebook", color: "1", isArchived: true, notes: [] }]);
+        await flushEffects();
+        expect(search.searchResults()).toHaveLength(1);
+        search.selectSearchResult(search.searchResults()[0]);
+        expect(selectProject).toHaveBeenCalledWith("empty-book");
+        expect(selectNote).not.toHaveBeenCalled();
+    });
     it("searches unopened bodies only while explicitly searching and ignores late replies", async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         const { search } = setup("old query");

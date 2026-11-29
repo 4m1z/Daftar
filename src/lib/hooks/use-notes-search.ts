@@ -3,11 +3,12 @@ import { createEffect, createMemo, createSignal, onSettled, type Accessor } from
 import { searchNotebookNotes } from "~/lib/actions/notes";
 import { MAX_SEARCH_RESULTS } from "~/lib/constants/notes";
 import type { Project, SearchResult, WorkspaceSearchResult } from "~/lib/types/notes";
-import { searchNotes, noteSnippet } from "~/lib/utils/notes";
+import { searchNotes, noteSnippet, fuzzyMatch } from "~/lib/utils/notes";
 
 type SearchDeps = {
     projects: Accessor<Project[]>;
     selectNote: (projectId: string, noteId: string) => void;
+    selectProject: (projectId: string) => void;
     query: Accessor<string>;
     setQuery: (query: string) => void;
     createNote?: () => void;
@@ -68,7 +69,13 @@ export function useNotesSearch(deps: SearchDeps) {
                 });
             }
         }
-        return [...byId.values()].sort((a, b) => a.score - b.score).slice(0, MAX_SEARCH_RESULTS);
+        const notes = [...byId.values()].sort((a, b) => a.score - b.score);
+        const notebooks = projects
+            .map(project => ({ project, score: fuzzyMatch(project.name, query) }))
+            .filter(hit => hit.score >= 0)
+            .sort((a, b) => a.score - b.score)
+            .map(({ project }) => ({ kind: "notebook" as const, projectId: project.id, projectName: project.name }));
+        return [...notebooks, ...notes].slice(0, MAX_SEARCH_RESULTS);
     });
 
     // Keep the highlighted result within bounds as results change.
@@ -89,7 +96,10 @@ export function useNotesSearch(deps: SearchDeps) {
     };
 
     const selectSearchResult = (result: WorkspaceSearchResult) => {
-        if ("kind" in result) deps.createNote?.();
+        if ("kind" in result) {
+            if (result.kind === "new") deps.createNote?.();
+            else deps.selectProject(result.projectId);
+        }
         else deps.selectNote(result.projectId, result.noteId);
         setSearchQuery("");
         setSearchOpen(false);

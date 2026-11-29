@@ -77,6 +77,11 @@ describe("relativeTime", () => {
 });
 
 describe("noteSnippet", () => {
+    it("shows a body match beyond the first line with surrounding context", () => {
+        const content = "# Heading\n" + "Earlier writing. ".repeat(30) + "The NEEDLE is here. More context.";
+        expect(noteSnippet(content, "needle")).toContain("The NEEDLE is here");
+        expect(noteSnippet(content, "needle").length).toBeLessThanOrEqual(82);
+    });
     it("returns the first meaningful line, stripped of heading markers", () => {
         expect(noteSnippet("\n\n# Heading\nrest")).toBe("Heading");
         expect(noteSnippet("   \nHello world")).toBe("Hello world");
