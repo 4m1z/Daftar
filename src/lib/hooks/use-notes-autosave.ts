@@ -103,8 +103,7 @@ export function useNotesAutosave(deps: {
             draft.timer = window.setTimeout(() => void flush(draft.note.id), NOTE_SAVE_DELAY);
         }
     };
-    const retryNoteSave = () => {
-        const id = deps.selectedNote();
+    const retryNoteSave = (id = deps.selectedNote()) => {
         if (drafts.get(id)?.issue?.kind !== "error") return;
         report(id);
         void flush(id);

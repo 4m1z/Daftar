@@ -58,6 +58,49 @@ beforeEach(() => {
 });
 
 describe("useNotesStore creation", () => {
+    it("retries the created note's draft even after navigating during creation retry", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const { store, setSelectedNote, dispose } = setup();
+        try {
+            mocks.runAction.mockResolvedValueOnce(null);
+            store.addNote();
+            await flushEffects();
+            const id = store.activeProject()!.notes[0].id;
+            setSelectedNote(id);
+            await flushEffects();
+            mocks.runAction.mockResolvedValueOnce(null);
+            store.patchNote({ content: "Keep A's draft" });
+            await vi.advanceTimersByTimeAsync(1000);
+            await flushEffects();
+            expect(store.noteIssue()?.kind).toBe("error");
+            let finish!: (value: unknown) => void;
+            mocks.runAction.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+            const retry = store.retryCreation();
+            await flushEffects();
+            setSelectedNote("n1");
+            await flushEffects();
+            mocks.runAction.mockResolvedValueOnce({ ok: true, note: {
+                id, title: "Untitled", content: "Keep A's draft", updatedAt: new Date().toISOString(),
+            } });
+            finish({ ok: true });
+            await retry;
+            await flushEffects();
+            const updates = mocks.runAction.mock.calls.map(([form]) => form as FormData)
+                .filter(form => form.get("intent") === "updateNote");
+            expect(updates).toHaveLength(2);
+            expect(updates[1].get("noteId")).toBe(id);
+            setSelectedNote(id);
+            await flushEffects();
+            await vi.advanceTimersByTimeAsync(0);
+            await flushEffects();
+            expect(store.saveStatus()).toBe("saved");
+            expect(store.activeNote()?.content).toBe("Keep A's draft");
+        } finally {
+            dispose();
+            mocks.runAction.mockReset().mockResolvedValue({ ok: true });
+            vi.useRealTimers();
+        }
+    });
     it("exposes a failed optimistic creation and retries the same note", async () => {
         const { store, setSelectedNote, dispose } = setup();
         mocks.runAction.mockResolvedValueOnce(null);

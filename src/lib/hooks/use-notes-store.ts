@@ -105,7 +105,7 @@ export function useNotesStore(route: NotesRoute) {
         const form = failedCreates()[id];
         if (!form || creating.has(`note:${id}`)) return;
         const result = await create(id, form);
-        if (result?.ok) autosave.retryNoteSave();
+        if (result?.ok) autosave.retryNoteSave(id);
     };
     const saveStatus = () => {
         if (failedCreates()[selectedNote()]) return "error";
@@ -287,7 +287,7 @@ export function useNotesStore(route: NotesRoute) {
         noteIssue: autosave.noteIssue,
         keepBothVersions: autosave.keepBothVersions,
         useSavedVersion: autosave.useSavedVersion,
-        retryNoteSave: autosave.retryNoteSave,
+        retryNoteSave: () => autosave.retryNoteSave(),
         // mutations
         pickProject,
         addProject,
