@@ -40,6 +40,12 @@ it("lists metadata and loads only a note belonging to the requested notebook", a
     expect(await notes.getNotebookNote("book", "missing")).toBeNull();
 });
 
+it("retries creations without overwriting subsequent edits", async () => {
+    await notes.createNotebook({ id: "book", firstNoteId: "note", name: "Retry", color: "2" });
+    await notes.createNote({ notebookId: "book", noteId: "note", content: "Stale creation" });
+    expect(await notes.getNotebookNote("book", "note")).toMatchObject({ content: "Original" });
+});
+
 it("searches unopened bodies with bounded snippets and literal wildcard characters", async () => {
     await db.note.update({ where: { id: "note" }, data: { content: "First line\nneedle 50%_\\\nprivate tail" } });
     const matches = await notes.searchNotebookNotes("nEdLe");

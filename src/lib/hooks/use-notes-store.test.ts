@@ -58,6 +58,22 @@ beforeEach(() => {
 });
 
 describe("useNotesStore creation", () => {
+    it("exposes a failed optimistic creation and retries the same note", async () => {
+        const { store, setSelectedNote, dispose } = setup();
+        mocks.runAction.mockResolvedValueOnce(null);
+        store.addNote();
+        await flushEffects();
+        const id = store.activeProject()!.notes[0].id;
+        setSelectedNote(id);
+        await flushEffects();
+        await vi.waitFor(() => expect(store.creationFailed()).toBe(true));
+        expect(store.saveStatus()).toBe("error");
+        await store.retryCreation();
+        await flushEffects();
+        expect(store.creationFailed()).toBe(false);
+        expect(mocks.runAction.mock.calls.map(([form]) => form.get("noteId"))).toEqual([id, id]);
+        dispose();
+    });
     it("loads bodies only on selection without autosaving hydration", async () => {
         const { store, setSelectedNote, dispose } = setup("");
         await flushEffects();

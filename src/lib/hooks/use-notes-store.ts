@@ -21,6 +21,7 @@ export function useNotesStore(route: NotesRoute) {
     const [pendingArchive, setPendingArchive] = createSignal<Record<string, true>>({});
     const [pendingCreate, setPendingCreate] = createSignal<Record<string, true>>({});
     const [archiveError, setArchiveError] = createSignal<string | null>(null);
+    const [failedCreates, setFailedCreates] = createSignal<Record<string, Record<string, string>>>({});
     const selectedProject = route.selectedProject;
     const selectedNote = route.selectedNote;
     let captureNoteId: string | undefined;
@@ -70,7 +71,14 @@ export function useNotesStore(route: NotesRoute) {
         const notebook = `project:${form.projectId}`;
         const note = `note:${noteId}`;
         const first = form.intent === "createProject";
-        const promise = submitAfterCreate(notebook, form).finally(() => {
+        const promise = submitAfterCreate(notebook, form).then(result => {
+            setFailedCreates(current => {
+                const next = { ...current };
+                if (result?.ok) delete next[noteId]; else next[noteId] = form;
+                return next;
+            });
+            return result;
+        }).finally(() => {
             creating.delete(note);
             if (first) creating.delete(notebook);
         });
@@ -92,6 +100,18 @@ export function useNotesStore(route: NotesRoute) {
         },
         rename: (projectId, name) => submitAfterCreate(`project:${projectId}`, { intent: "renameProject", projectId, name }),
     });
+    const retryCreation = async () => {
+        const id = selectedNote();
+        const form = failedCreates()[id];
+        if (!form || creating.has(`note:${id}`)) return;
+        const result = await create(id, form);
+        if (result?.ok) autosave.retryNoteSave();
+    };
+    const saveStatus = () => {
+        if (failedCreates()[selectedNote()]) return "error";
+        if (isSaving() && creating.has(`note:${selectedNote()}`)) return "saving";
+        return autosave.saveStatus();
+    };
 
     // Freeze a stable note order per notebook when it becomes active.
     createEffect(
@@ -261,6 +281,9 @@ export function useNotesStore(route: NotesRoute) {
         setPreview: (preview: boolean) => route.setSplitMode(preview ? "preview" : "edit"),
         // save status and recovery
         isSaving,
+        saveStatus,
+        creationFailed: () => Boolean(failedCreates()[selectedNote()]),
+        retryCreation,
         noteIssue: autosave.noteIssue,
         keepBothVersions: autosave.keepBothVersions,
         useSavedVersion: autosave.useSavedVersion,

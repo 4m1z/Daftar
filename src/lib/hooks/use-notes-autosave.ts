@@ -16,6 +16,15 @@ export function useNotesAutosave(deps: {
     rename: (id: string, name: string) => Promise<unknown>;
 }) {
     const drafts = new Map<string, Draft>();
+    const [revision, setRevision] = createSignal(0);
+    const changed = () => setRevision(value => value + 1);
+    const saveStatus = () => {
+        revision();
+        const draft = drafts.get(deps.selectedNote());
+        if (draft?.issue) return draft.issue.kind;
+        if (draft?.flight) return "saving";
+        return draft ? "unsaved" : "saved";
+    };
     const beforeUnload = (event: BeforeUnloadEvent) => {
         event.preventDefault();
         event.returnValue = true;
@@ -24,6 +33,7 @@ export function useNotesAutosave(deps: {
     const report = (id: string, issue?: Issue) => {
         const draft = drafts.get(id);
         if (draft) draft.issue = issue;
+        changed();
         setIssues((current) => {
             if (!issue && !current.has(id)) return current;
             const next = new Map(current);
@@ -76,13 +86,16 @@ export function useNotesAutosave(deps: {
             }
             return !drafts.has(id);
         };
-        return draft.flight = persist().finally(() => { draft.flight = undefined; });
+        draft.flight = persist().finally(() => { draft.flight = undefined; changed(); });
+        changed();
+        return draft.flight;
     };
 
     const patch = (opened: NoteItem, values: Partial<NoteFields>) => {
         const draft = drafts.get(opened.id) ?? { base: opened, note: opened };
         draft.note = { ...draft.note, ...values, updatedAt: new Date().toISOString() };
         drafts.set(opened.id, draft);
+        changed();
         window.addEventListener("beforeunload", beforeUnload);
         deps.display(draft.note);
         window.clearTimeout(draft.timer);
@@ -143,6 +156,6 @@ export function useNotesAutosave(deps: {
         flushRename();
     });
 
-    return { patch, forget, rename, noteIssue: () => issues().get(deps.selectedNote()),
+    return { patch, forget, rename, saveStatus, noteIssue: () => issues().get(deps.selectedNote()),
         keepBothVersions, useSavedVersion, retryNoteSave };
 }

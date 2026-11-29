@@ -79,6 +79,10 @@ export async function createNotebook({
     firstNoteId: string;
 }) {
     return prisma.$transaction(async (tx) => {
+        const existing = await tx.notebook.findFirst({
+            where: { id, notes: { some: { id: firstNoteId } } }, select: { updatedAt: true },
+        });
+        if (existing) return existing;
         await tx.notebook.create({
             data: {
                 id,
@@ -124,6 +128,12 @@ export async function createNote({
 }) {
     const notebook = await prisma.notebook.findUnique({ where: { id: notebookId }, select: { id: true } });
     if (!notebook) throw new Response("Notebook not found", { status: 404 });
+
+    // Retrying a creation after a lost reply must not overwrite subsequent edits.
+    const existing = await prisma.note.findFirst({
+        where: { id: noteId, notebookId }, select: { updatedAt: true },
+    });
+    if (existing) return existing;
 
     return prisma.note.create({
         data: {

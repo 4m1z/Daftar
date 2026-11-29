@@ -8,6 +8,7 @@ import {
     SmallPlusIcon,
 } from "~/components/ui/icons";
 import { NoteOptions } from "./note-options";
+import { SaveIndicator } from "./save-indicator";
 import { NoteEditorPanel, NotePreviewPanel } from "~/components/editor/note-content-panels";
 import type { NotesWorkspace } from "~/lib/hooks/use-notes-workspace";
 import type { DeviceLayout } from "~/lib/utils/device";
@@ -92,6 +93,7 @@ export function NoteLayout(props: ParentProps<{ workspace: NotesWorkspace; layou
                         />
                     </div>
                     <div class="flex shrink-0 items-center gap-1">
+                        <SaveIndicator status={ws.saveStatus()} />
                         <button type="button" onClick={ws.addNote} aria-label="New note" title="New note"
                             class="db-text2 flex h-8 w-8 items-center justify-center rounded hover:bg-[var(--db-surface)]"><SmallPlusIcon /></button>
                         <button type="button" onClick={() => ws.setSplitMode(ws.splitMode() === "preview" ? "edit" : "preview")}
@@ -104,6 +106,12 @@ export function NoteLayout(props: ParentProps<{ workspace: NotesWorkspace; layou
                     </div>
                 </div>
 
+                <Show when={ws.creationFailed()}>
+                    <p role="alert" class="db-text shrink-0 px-3 py-2 text-xs">
+                        Couldn’t create this note. Your draft is still here.{" "}
+                        <button type="button" class="underline" onClick={ws.retryCreation}>Retry creation</button>
+                    </p>
+                </Show>
                 <Show when={ws.noteIssue()} keyed>
                     {(issue) => (
                         <div

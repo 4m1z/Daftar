@@ -11,6 +11,7 @@ it("shows the competing version and lets the writer keep both", () => {
         noteIssue: () => ({ kind: "conflict", current: { title: "Server title", content: "Server text" } }),
         keepBothVersions, selectedProject: () => "p", selectedNote: () => "a", splitMode: () => "edit",
         vimMode: () => false, focusMode: () => false, registerEditorColumn: vi.fn(),
+        saveStatus: () => "conflict", creationFailed: () => false,
     } as unknown as NotesWorkspace;
     const container = document.createElement("div");
     document.body.append(container);

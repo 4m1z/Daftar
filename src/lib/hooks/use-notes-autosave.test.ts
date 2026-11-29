@@ -47,6 +47,21 @@ function setup() {
 }
 const edits = () => wire.submit.mock.calls.map(([form]) => JSON.parse(form.get("edit")));
 
+it("reports unsaved during debounce and never reports a failed draft as saved", async () => {
+    const { store } = setup();
+    await tick();
+    expect(store.saveStatus()).toBe("saved");
+    wire.submit.mockResolvedValueOnce(null);
+    store.patchNote({ content: "Keep this" });
+    await tick(0);
+    expect(store.saveStatus()).toBe("unsaved");
+    await tick();
+    expect(store.saveStatus()).toBe("error");
+    store.retryNoteSave();
+    await tick();
+    expect(store.saveStatus()).toBe("saved");
+});
+
 it("debounces actual edits, sending only the changed title and accepting a newer remote body", async () => {
     const { store } = setup();
     await tick();

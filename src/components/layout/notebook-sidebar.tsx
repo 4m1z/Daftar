@@ -204,11 +204,6 @@ export function NotebookSidebar(props: { workspace: NotesWorkspace }) {
                 </div>
             </div>
 
-            <div class="shrink-0 border-t px-3 py-2" style={{ "border-color": "var(--db-border)" }}>
-                <p class="text-[11px]" style={{ color: "var(--db-text3)" }} role="status" aria-live="polite">
-                    {ws.isSaving() ? "Saving…" : "Saved"}
-                </p>
-            </div>
         </div>
     );
 }
