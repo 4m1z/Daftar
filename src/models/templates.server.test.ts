@@ -4,7 +4,9 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 const fixture = await vi.hoisted(async () => {
     const { mkdtempSync } = await import("node:fs");
-    const directory = mkdtempSync("/tmp/opencode/daftar-templates-");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const directory = mkdtempSync(join(tmpdir(), "daftar-templates-"));
     return { directory, url: `file:${directory}/test.db` };
 });
 vi.mock("~/db.server", async () => {
