@@ -1,5 +1,51 @@
 # Upstream notes sync
 
+## 2026-12-03 — reviewed through `3bda306`
+
+Reviewed local upstream `ce762a1..3bda306` oldest first by SHA.
+Daftar started at `2902285`; the user approved inline execution in the current checkout.
+Existing untracked `.opencode/` and `docs/superpowers/` files were preserved.
+
+| Upstream | Daftar / decision |
+| --- | --- |
+| `17d0601` | Skipped: agent/environment LangSmith tracing; no agents in Daftar. |
+| `eb5f241` | `479825f` — monthly/quarterly/yearly review templates, dated review titles, local-calendar period placeholders and Sunday weekly headings, and installation of missing predefined templates without overwriting existing edits. |
+| `80dfa6e` | Skipped by explicit user choice: notebook statistics needs `NoteEditWindow` and `StatisticsEpoch`, outside the requested Notebook/Note-only schema scope. Daily statistics/plans/carry/review snapshots and agent changes are also excluded. |
+| `3bda306` | `f9b4fd9` — automatic RTL notebook/note titles and snippets, per-line editor direction and bidi isolates, preview block direction, logical spacing/borders, and the existing Vazirmatn font fallback. |
+
+### Adaptation decisions
+
+- `eb5f241`'s AI review generation, measurement rollups, daily panels and repository machinery are excluded.
+  Review templates remain ordinary notebook notes. Native Date operations preserve the upstream local-calendar
+  semantics without adding date-fns; ordinary `{{date}}` fields retain UTC semantics.
+- Preserved single-user model functions, static routes, stable workspace, template navigation/deletion guards,
+  Daftar title, seed and database ignores. No schema changes or migrations.
+- Declared the already-resolved `@lezer/common` package directly for its new editor import.
+  Bun also added its lockfile `configVersion` field; package resolutions did not change.
+
+### Verification
+
+- Before each adapted commit: full `bun run test`, `bun run typecheck`, and `git diff --check` passed.
+- Final implementation: **24 test files / 176 tests**, typecheck and production build passed.
+- New regressions failed before implementation: calendar/title expansion and missing-template installation
+  (6 failures), automatic editor/preview direction (2 failures). The SQLite installation test also verifies
+  idempotence and preservation of existing template edits.
+- Chromium against disposable SQLite on a loopback-only production server: quarterly template creation and
+  dated title; Persian notebook/note titles; mixed Persian/English editor and preview; LTR code/URLs;
+  logical quote border; mixed nested lists/tables; explicit raw HTML direction; save/reload;
+  desktop, 375px mobile and landscape without page overflow. Desktop/mobile screenshots inspected.
+- Browser console reported no errors or warnings during those checks. Build still reports large chunks.
+- A follow-up browser assertion verified LTR bidi isolates for editor code, URLs and task markers.
+  Its initial selector used `.cm-isolate`; inspecting CodeMirror showed `.cm-iso`, and the corrected
+  assertion passed. No implementation change was needed.
+- Fresh read-only review found one portability issue in the new test fixture: a hardcoded harness
+  temporary directory. Reproduced `ENOENT` with an empty `/tmp` in a Bubblewrap sandbox, then fixed
+  it in `eed9f7b` using the runtime temporary directory. The same sandbox check passed afterward,
+  followed by all 176 tests and typecheck. No remaining review findings.
+- Server logged the previously recorded SSR lazy-module preload warning.
+
+Firefox, WebKit and deployment were not exercised. Production data was not touched.
+
 ## 2026-11-29 — reviewed through `ce762a1`
 
 Reviewed `d62967f..ce762a1` oldest first, using committed upstream diffs.
