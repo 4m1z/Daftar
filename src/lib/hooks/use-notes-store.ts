@@ -4,7 +4,7 @@ import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { getNotebookNote, getNotesData, notesAction } from "~/lib/actions/notes";
 import type { NoteFields, NoteItem, Project } from "~/lib/types/notes";
 import { nextColor, orderNotes, sortNotesByUpdated, uid } from "~/lib/utils/notes";
-import { fillTemplatePlaceholders } from "~/lib/utils/templates";
+import { noteFromTemplate } from "~/lib/utils/templates";
 import { useNotesAutosave } from "./use-notes-autosave";
 import type { NotesRoute } from "./use-notes-route";
 
@@ -225,8 +225,7 @@ export function useNotesStore(route: NotesRoute) {
         const noteId = uid();
         const note: NoteItem = {
             id: noteId,
-            title: template.name,
-            content: fillTemplatePlaceholders(template.content).replace(/\r\n?/g, "\n"),
+            ...noteFromTemplate(template),
             updatedAt: new Date().toISOString(),
         };
         setProjects((current) =>

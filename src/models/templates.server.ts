@@ -1,4 +1,5 @@
 import { prisma } from "~/db.server";
+import { periodKinds, reviewNames, reviewTemplate } from "~/lib/reviews/templates";
 
 export type Template = {
     id: string;
@@ -112,9 +113,6 @@ export async function getTemplate(id: string): Promise<Template | null> {
 }
 
 export async function ensurePredefinedTemplates() {
-    const existing = await prisma.template.count({ where: { isPredefined: true } });
-    if (existing > 0) return;
-
     const predefinedTemplates = [
         {
             key: "daily-notes",
@@ -358,7 +356,14 @@ export async function ensurePredefinedTemplates() {
 ## 💭 Personal Reflection
 <!-- Energy levels, mood, learnings, gratitude -->`,
         },
+        ...periodKinds.map(kind => ({
+            key: `${kind}-review`, name: `${reviewNames[kind]} Review`, category: "Journaling",
+            description: `Set goals and review ${kind} progress`, content: reviewTemplate(kind),
+        })),
     ];
+
+    const ids = predefinedTemplates.map(({ key }) => key);
+    if (await prisma.template.count({ where: { id: { in: ids } } }) === ids.length) return;
 
     await prisma.$transaction(
         predefinedTemplates.map(({ key, ...template }) =>

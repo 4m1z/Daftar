@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { flushEffects, renderReactive } from "~/lib/test-utils";
 import type { NotesRoute } from "./use-notes-route";
@@ -57,7 +57,39 @@ beforeEach(() => {
     mocks.getNote.mockClear();
 });
 
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+
 describe("useNotesStore creation", () => {
+    it.each([
+        ["# Monthly Review - 2027-01", "Monthly Review - 2027-01"],
+        ["# Quarterly Review - 2027 Q1", "Quarterly Review - 2027 Q1"],
+        ["# Yearly Review - 2027", "Yearly Review - 2027"],
+        ["# Monthly Review - 2027-13", "My goals"],
+    ])("uses a valid review heading as the template note title: %s", async (heading, title) => {
+        const { store, dispose } = setup();
+        await flushEffects();
+        store.addNoteFromTemplate({ name: "My goals", content: `${heading}\r\n\r\nGoals` });
+        await flushEffects();
+        expect(store.activeProject()?.notes[0]).toMatchObject({ title, content: `${heading}\n\nGoals` });
+        expect(mocks.runAction.mock.calls[0][0].get("title")).toBe(title);
+        dispose();
+    });
+
+    it("dates a renamed weekly template by local Sunday while ordinary dates stay UTC", async () => {
+        vi.stubEnv("TZ", "America/Los_Angeles");
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2026-06-07T02:00:00Z"));
+        const { store, dispose } = setup();
+        await flushEffects();
+        store.addNoteFromTemplate({ name: "Reading", content: "# Weekly Review - Week of {{date}}\r\n\r\nCreated {{date}}" });
+        await flushEffects();
+        expect(store.activeProject()?.notes[0]).toMatchObject({
+            title: "Weekly Review - 2026-05-31",
+            content: "# Weekly Review - Week of 2026-05-31\n\nCreated 2026-06-07",
+        });
+        dispose();
+    });
+
     it("retries the created note's draft even after navigating during creation retry", async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         const { store, setSelectedNote, dispose } = setup();
