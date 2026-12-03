@@ -85,6 +85,7 @@ export function NoteLayout(props: ParentProps<{ workspace: NotesWorkspace; layou
                             </svg>
                         </button>
                         <input
+                            dir="auto"
                             value={ws.activeNote()?.title ?? ""}
                             onInput={(event) => ws.patchNote({ title: event.currentTarget.value })}
                             placeholder="Untitled"

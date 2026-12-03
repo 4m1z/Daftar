@@ -238,6 +238,19 @@ function enhanceDiagrams(container: HTMLDivElement, onEditExcalidraw?: (source: 
 
 type MarkdownProps = { source: string; class?: string; onChange?: (source: string) => void };
 
+function applyNoteDirections(container: HTMLElement) {
+    // Raw Markdown HTML can already specify a direction for an entire subtree.
+    const unmarked = ":not([dir], :scope [dir] *)";
+    for (const el of container.querySelectorAll<HTMLElement>(`:is(pre, code, a, .md-alert-title)${unmarked}`)) {
+        if (el.localName !== "a" || /^(?:\w+:\/\/|www\.)/i.test(el.textContent)) el.dir = "ltr";
+    }
+    for (const block of container.querySelectorAll<HTMLElement>(`:is(p, h1, h2, h3, h4, h5, h6, li, blockquote, th, td)${unmarked}`)) {
+        block.dir = "auto";
+        // Once child paragraphs have their own dir, the browser ignores them when resolving their parent.
+        if (block.matches("blockquote, li")) block.dir = block.matches(":dir(rtl)") ? "rtl" : "ltr";
+    }
+}
+
 function setup(props: MarkdownProps, editExcalidraw: (source: string) => void) {
     let container: HTMLDivElement | undefined;
     let renderVersion = 0;
@@ -268,6 +281,7 @@ function setup(props: MarkdownProps, editExcalidraw: (source: string) => void) {
             queueMicrotask(() => {
                 if (version === renderVersion && container) {
                     lastTheme = getSiteTheme();
+                    if (container.classList.contains("notes-preview")) applyNoteDirections(container);
                     enhanceDiagrams(container, editable ? editExcalidraw : undefined);
                 }
             });

@@ -24,6 +24,7 @@
     "@codemirror/state": "^6.6.0",
     "@codemirror/view": "^6.41.0",
     "@excalidraw/excalidraw": "0.18.1",
+    "@lezer/common": "^1.5.2",
     "@lezer/highlight": "^1.2.3",
     "@prisma/client": "^5.20.0",
     "@replit/codemirror-vim": "^6.3.0",

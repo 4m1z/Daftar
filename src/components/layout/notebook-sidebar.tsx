@@ -126,7 +126,8 @@ export function NotebookSidebar(props: { workspace: NotesWorkspace }) {
                                         />
                                         <span class="min-w-0 flex-1">
                                             <span
-                                                class="block whitespace-normal break-words text-[13px] font-medium leading-snug"
+                                                dir="auto"
+                                                class="block whitespace-normal break-words text-start text-[13px] font-medium leading-snug"
                                                 style={{ color: active() ? "var(--db-text)" : "var(--db-text2)" }}
                                             >
                                                 {project.name}

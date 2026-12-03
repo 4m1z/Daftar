@@ -92,6 +92,7 @@ export function NotesListSidebar(props: { workspace: NotesWorkspace }) {
                                 {(project) => (
                                     <>
                                         <input
+                                            dir="auto"
                                             value={project().name}
                                             onInput={(event) =>
                                                 ws.renameProject(ws.selectedProject(), event.currentTarget.value)
@@ -231,7 +232,8 @@ export function NotesListSidebar(props: { workspace: NotesWorkspace }) {
                                                 class="flex min-w-0 flex-1 flex-col rounded px-1.5 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-1"
                                             >
                                                 <span
-                                                    class="mt-0.5 line-clamp-2 w-full whitespace-normal break-words text-[13px] font-semibold leading-snug"
+                                                    dir="auto"
+                                                    class="mt-0.5 line-clamp-2 w-full whitespace-normal break-words text-start text-[13px] font-semibold leading-snug"
                                                     style={{ color: active() ? "var(--db-text)" : "var(--db-text2)" }}
                                                     title={note.title || "Untitled"}
                                                 >
@@ -245,7 +247,8 @@ export function NotesListSidebar(props: { workspace: NotesWorkspace }) {
                                                 </span>
                                                 <Show when={preview() !== undefined}>
                                                     <span
-                                                        class="mt-0.5 line-clamp-1 w-full text-[12px] leading-[1.35]"
+                                                        dir="auto"
+                                                        class="mt-0.5 line-clamp-1 w-full text-start text-[12px] leading-[1.35]"
                                                         style={{ color: "var(--db-text3)" }}
                                                     >
                                                         {noteSnippet(preview() ?? "")}

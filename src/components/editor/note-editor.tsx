@@ -1,10 +1,11 @@
 import { defaultKeymap, history, historyField, historyKeymap } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { bidiIsolates, HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { openSearchPanel, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorSelection, EditorState, Prec, type Extension } from "@codemirror/state";
-import { drawSelection, EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
+import { Decoration, drawSelection, EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
+import { NodeProp } from "@lezer/common";
 import { tags } from "@lezer/highlight";
 import { vim } from "@replit/codemirror-vim";
 import { createEffect, createSignal, Show, onSettled, useContext } from "solid-js";
@@ -59,6 +60,17 @@ const editorHighlightStyle = HighlightStyle.define([
     { tag: [tags.link, tags.url], color: "var(--editor-link)", textDecoration: "underline" },
     { tag: tags.monospace, color: "var(--editor-fg)" },
 ]);
+
+const autoDirection = Decoration.line({ attributes: { dir: "auto" } });
+const lineDirections = EditorView.decorations.of(({ state, viewport }) => {
+    const lines = [];
+    for (let pos = viewport.from; pos <= viewport.to;) {
+        const line = state.doc.lineAt(pos);
+        lines.push(autoDirection.range(line.from));
+        pos = line.to + 1;
+    }
+    return Decoration.set(lines);
+});
 
 const darkTheme = EditorView.theme(
     {
@@ -186,7 +198,16 @@ function setup(props: NoteEditorProps, ui: {
                 vimCompartment.of(props.vimMode ? vim() : []),
                 drawSelection(),
                 history(),
-                markdown({ base: markdownLanguage, codeLanguages: languages }),
+                markdown({
+                    base: markdownLanguage,
+                    codeLanguages: languages,
+                    extensions: { props: [NodeProp.isolate.add({
+                        "InlineCode FencedCode CodeBlock URL Autolink TaskMarker": "ltr",
+                    })] },
+                }),
+                lineDirections,
+                EditorView.perLineTextDirection.of(true),
+                bidiIsolates(),
                 themeCompartment.of(getThemeExtensions(props.theme)),
                 cmPlaceholder(props.placeholder ?? "# Start writing…"),
                 ui.slashKeymap,

@@ -61,7 +61,7 @@ export function NotePreviewPanel(props: NotePreviewPanelProps) {
             }
         >
             {/* Keep raw preview HTML out of the initial document parser. */}
-            <Show when={interactive()} fallback={<pre class={`${panelClass()} whitespace-pre-wrap`}>{source()}</pre>}>
+            <Show when={interactive()} fallback={<pre dir="auto" class={`${panelClass()} whitespace-pre-wrap`}>{source()}</pre>}>
                 <Markdown source={source()} class={panelClass()} onChange={props.onChange} />
             </Show>
         </Show>

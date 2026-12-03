@@ -18,6 +18,10 @@
     --font-mono: var(--font-sans);
 }
 
+:root:has(.notes-app) {
+    --font-sans: "Comic Shanns Mono", "Vazirmatn", ui-monospace, monospace;
+}
+
 :root:has(.db-page) .font-sans,
 :root:has(.db-page) .font-mono,
 :root:has(.db-page) pre,
@@ -715,6 +719,12 @@ body {
     margin-inline: auto;
 }
 
+.notes-app .cm-line:dir(rtl),
+.notes-preview :is(p, li):dir(rtl) {
+    font-size: 1.0625rem;
+    line-height: 1.8;
+}
+
 /* Headings */
 .notes-preview h1,
 .notes-preview h2,
@@ -908,12 +918,13 @@ body {
 
 .notes-preview blockquote,
 .md-preview blockquote {
-    border-left: 3px solid var(--md-quote-bar);
+    border-inline-start: 3px solid var(--md-quote-bar);
     background: var(--md-quote-bg);
     padding: 0.6rem 1rem;
     margin: 1em 0;
     color: var(--md-quote-fg);
-    border-radius: 0 4px 4px 0;
+    border-start-end-radius: 4px;
+    border-end-end-radius: 4px;
     font-style: normal;
 }
 .notes-preview blockquote p,
@@ -927,7 +938,7 @@ body {
 
 .notes-preview blockquote.md-alert,
 .md-preview blockquote.md-alert {
-    border-left-width: 4px;
+    border-inline-start-width: 4px;
     padding-top: 0.55rem;
 }
 .notes-preview blockquote.md-alert-note,
@@ -936,17 +947,17 @@ body {
 .md-preview blockquote.md-alert-tip,
 .notes-preview blockquote.md-alert-important,
 .md-preview blockquote.md-alert-important {
-    border-left-color: var(--db-accent);
+    border-inline-start-color: var(--db-accent);
     background: color-mix(in srgb, var(--db-accent) 9%, transparent);
 }
 .notes-preview blockquote.md-alert-warning,
 .md-preview blockquote.md-alert-warning {
-    border-left-color: var(--db-warning);
+    border-inline-start-color: var(--db-warning);
     background: color-mix(in srgb, var(--db-warning) 10%, transparent);
 }
 .notes-preview blockquote.md-alert-caution,
 .md-preview blockquote.md-alert-caution {
-    border-left-color: var(--db-danger);
+    border-inline-start-color: var(--db-danger);
     background: color-mix(in srgb, var(--db-danger) 9%, transparent);
 }
 .notes-preview blockquote .md-alert-title,
@@ -972,7 +983,6 @@ body {
 .notes-preview ol,
 .md-preview ul,
 .md-preview ol {
-    padding-left: 1.6rem;
     margin-bottom: 1em;
 }
 .notes-preview ul,
@@ -985,6 +995,7 @@ body {
 }
 .notes-preview li,
 .md-preview li {
+    margin-inline-start: 1.6rem;
     margin-bottom: 0.35em;
 }
 .notes-preview li::marker,
@@ -996,8 +1007,8 @@ body {
 .notes-preview li:has(> input[type="checkbox"]),
 .md-preview li:has(> input[type="checkbox"]) {
     list-style: none;
-    margin-left: -1.3rem;
-    padding-left: 1.3rem;
+    margin-inline-start: 0.3rem;
+    padding-inline-start: 1.3rem;
     position: relative;
 }
 .notes-preview li input[type="checkbox"],
@@ -1010,7 +1021,7 @@ body {
     border-radius: 4px;
     background: transparent;
     vertical-align: -0.18em;
-    margin-right: 0.45em;
+    margin-inline-end: 0.45em;
     cursor: pointer;
     position: relative;
     transition: all 0.15s ease;
@@ -1058,7 +1069,7 @@ body {
 .md-preview td {
     border: 1px solid var(--md-border);
     padding: 0.5em 0.85em;
-    text-align: left;
+    text-align: start;
 }
 .notes-preview th,
 .md-preview th {

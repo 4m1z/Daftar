@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { createComponent, createSignal } from "solid-js";
+import { render } from "@solidjs/web";
+import { flushEffects } from "~/lib/test-utils";
 
 import {
     clearDiagramMarkupCache,
@@ -6,7 +9,29 @@ import {
     getCachedDiagramMarkup,
     setCachedDiagramMarkup,
 } from "./markdown";
-import { renderGithubAlerts } from "./markdown";
+import { Markdown, renderGithubAlerts } from "./markdown";
+
+it("sets note preview directions on every render and preserves explicit HTML direction", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const [source, setSource] = createSignal("سلام `code()` https://example.com\n\n<div dir=\"rtl\"><p>Explicit <code>x</code></p></div>");
+    const dispose = render(() => createComponent(Markdown, { get source() { return source(); }, class: "notes-preview" }), container);
+    try {
+        await flushEffects();
+        expect(container.querySelector(".notes-preview > p")?.getAttribute("dir")).toBe("auto");
+        expect(container.querySelector("p > code")?.getAttribute("dir")).toBe("ltr");
+        expect(container.querySelector("a")?.getAttribute("dir")).toBe("ltr");
+        expect(container.querySelector('[dir="rtl"] p')?.hasAttribute("dir")).toBe(false);
+        expect(container.querySelector('[dir="rtl"] code')?.hasAttribute("dir")).toBe(false);
+        setSource("## فارسی\n\nEnglish");
+        await flushEffects();
+        expect(container.querySelector("h2")?.getAttribute("dir")).toBe("auto");
+        expect(container.querySelector("p")?.getAttribute("dir")).toBe("auto");
+    } finally {
+        dispose();
+        container.remove();
+    }
+});
 
 afterEach(() => {
     clearDiagramMarkupCache();

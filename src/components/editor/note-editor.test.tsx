@@ -5,6 +5,24 @@ import { expect, it, vi } from "vitest";
 import { flushEffects } from "~/lib/test-utils";
 import { NoteEditor } from "./note-editor";
 
+it("keeps line direction automatic after editing mixed-direction Markdown", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const dispose = render(() => <NoteEditor initialValue={"سلام `code()`\nEnglish"} onChange={() => {}} theme="light" vimMode={false} />, container);
+    try {
+        await flushEffects();
+        const editor = EditorView.findFromDOM(container.querySelector(".cm-editor")!)!;
+        expect([...container.querySelectorAll(".cm-line")].map(line => line.getAttribute("dir"))).toEqual(["auto", "auto"]);
+        editor.dispatch({ changes: { from: editor.state.doc.length, insert: "\nفارسی" } });
+        await flushEffects();
+        expect([...container.querySelectorAll(".cm-line")].map(line => line.getAttribute("dir"))).toEqual(["auto", "auto", "auto"]);
+        expect(editor.state.facet(EditorView.perLineTextDirection)).toBe(true);
+    } finally {
+        dispose();
+        container.remove();
+    }
+});
+
 it("opens the command menu on the first slash and closes it with Escape", async () => {
     // jsdom has no layout; keep the real editor and reactive menu.
     const coords = vi.spyOn(EditorView.prototype, "coordsAtPos")
